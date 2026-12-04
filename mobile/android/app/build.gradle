@@ -1,5 +1,9 @@
 plugins {
-    id 'com.android.application' version '8.13.0'
+    // 9.1.0 is the floor set by androidx.compose.ui 1.13.0's AAR metadata
+    // (minAndroidGradlePluginVersion=9.1.0). The UI layer needs that Compose
+    // version, so the probe has to prove this AGP can still drive the JNI
+    // build before any of it is added.
+    id 'com.android.application' version '9.1.0'
 }
 
 /**
@@ -37,7 +41,15 @@ def keystorePath = System.getenv('OPENMAIC_KEYSTORE_PATH')
 
 android {
     namespace 'ai.openmaic.mobile'
-    compileSdk 36
+    // 37 is required by the Compose 1.13 / Miuix artifacts this branch is a
+    // probe for. AGP 9 replaced the plain property with a block: the old
+    // `compileSdk 37` form is gone, not just deprecated.
+    // targetSdk stays at 36 for now: raising it changes runtime behaviour
+    // (edge-to-edge, permissions) and has nothing to do with whether the
+    // toolchain upgrade builds.
+    compileSdk {
+        version = release(37)
+    }
     ndkVersion '27.2.12479018'
 
     defaultConfig {

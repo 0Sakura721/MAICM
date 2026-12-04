@@ -92,6 +92,7 @@ export type BuiltInTTSProviderId =
   | 'elevenlabs-tts'
   | 'minimax-tts'
   | 'xiaomi-tts'
+  | 'deepseek-tts'
   | 'google-tts'
   | 'lemonade-tts'
   | 'browser-native-tts';
@@ -119,6 +120,10 @@ export interface TTSProviderConfig {
   id: TTSProviderId;
   name: string;
   requiresApiKey: boolean;
+  /** The provider can list cloud voices when the caller supplies the account. */
+  supportsAccountVoices?: boolean;
+  /** Retry a rejected voice when workspace settings are reloaded, even if masked credentials look identical. */
+  scopeVoiceRejectionsToSettings?: boolean;
   defaultBaseUrl?: string;
   icon?: string;
   /**
@@ -232,7 +237,8 @@ export type BuiltInASRProviderId =
   | 'funasr-asr'
   | 'lemonade-asr'
   | 'azure-asr'
-  | 'xiaomi-asr';
+  | 'xiaomi-asr'
+  | 'deepseek-asr';
 
 export type ASRProviderId = BuiltInASRProviderId | `custom-asr-${string}`;
 
@@ -298,4 +304,8 @@ export interface ConfiguredTTSVoice {
   name: string;
   language?: string;
   gender?: 'male' | 'female' | 'neutral';
+}
+
+export interface AccountVoice extends ConfiguredTTSVoice {
+  kind: 'system' | 'clone' | 'designed';
 }

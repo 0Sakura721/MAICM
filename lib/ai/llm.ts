@@ -22,6 +22,7 @@ import {
 } from '@/lib/server/generation-run-hooks/runtime';
 import {
   attachedModelFallback,
+  fallbackMaxOutputTokens,
   type FallbackLoader,
   type FallbackModel,
 } from '@/lib/ai/model-fallbacks';
@@ -126,7 +127,7 @@ function getAnthropicEffort(
   config: ThinkingConfig,
 ): 'low' | 'medium' | 'high' | 'xhigh' | 'max' | undefined {
   const effort = pickThinkingEffort(thinking, config);
-  if (!effort || effort === 'none' || effort === 'minimal') return undefined;
+  if (!effort || effort === 'none' || effort === 'minimal' || effort === 'ultra') return undefined;
   return effort;
 }
 
@@ -339,9 +340,7 @@ function recordUsageSafe(
  * @param thinking - Optional per-call thinking config (overrides global LLM_THINKING_DISABLED)
  * @param fallbackOptions - Optional knobs. `{ enabled: false }` skips the
  *   retryable-failure model fallback for this call (e.g. verify-model).
- *   `serverManaged: true` must be passed (from resolveModel's stamp of the
- *   same name) for the fallback to arm at all: it only protects primaries the
- *   server resolved, never a client-supplied model.
+ *   Uses the fallback attached by server-side slot resolution.
  */
 export async function callLLM<T extends GenerateTextParams>(
   params: T,
@@ -353,30 +352,11 @@ export async function callLLM<T extends GenerateTextParams>(
 ): Promise<GenerateTextResult<any, any>> {
   const maxAttempts = (retryOptions?.retries ?? 0) + 1;
   const validate = retryOptions?.validate ?? (maxAttempts > 1 ? DEFAULT_VALIDATE : undefined);
-  // The fallback only protects primaries the SERVER resolved (a routed stage
-  // or a server-configured provider). resolveModel stamps `serverManaged` on
-  // its result and every production caller passes it through here; a
-  // client-supplied model (x-model with a garbage key) must never be allowed
-  // to burn the operator's fallback key, so an absent stamp means NOT armed.
-  // verify-model additionally probes the exact primary model, so it never
-  // falls back either.
-  // A model resolved through a slot carries its slot's fallback, which is
-  // server configuration by construction: that is authorization enough. The
-  // serverManaged stamp gates only MODEL_FALLBACK on the request path.
   const attached = attachedModelFallback(params.model);
-  const allowFallback =
-    fallbackOptions?.enabled !== false &&
-    (attached !== undefined || fallbackOptions?.serverManaged === true) &&
-    source !== 'verify-model';
-  // Resolve the fallback once up front. The empty-output safety net below only
-  // arms when a fallback model is actually configured; without this gate an
-  // empty result would flip from success to failure for operators who never
-  // configured one. A model resolved through a slot brings its slot's
-  // fallback (possibly none); only a model from the older request path falls
-  // back to MODEL_FALLBACK.
-  const fallback = allowFallback
-    ? await (attached ? loadFallbackSafe(attached, source) : resolveFallbackModelSafe(source))
-    : null;
+  const fallback =
+    attached && fallbackOptions?.enabled !== false && !requiresExactModel(source)
+      ? await loadFallbackSafe(attached, source)
+      : null;
 
   /** One generateText round for the given params; validates when asked to. */
   async function runRound(
@@ -467,7 +447,7 @@ export async function callLLM<T extends GenerateTextParams>(
         );
         continue;
       }
-      if (allowFallback && shouldFallbackFor(round.error, undefined)) {
+      if (fallback && shouldFallbackFor(round.error, undefined)) {
         triggerFallback = true;
         fallbackCause = round.error;
       }
@@ -500,6 +480,7 @@ export async function callLLM<T extends GenerateTextParams>(
         {
           ...params,
           model: fallback.model,
+          maxOutputTokens: fallbackMaxOutputTokens(params.maxOutputTokens, fallback.outputWindow),
           maxRetries: 0,
           abortSignal: fallbackOptions?.preserveAbortSignal ? params.abortSignal : undefined,
         } as T,
@@ -537,17 +518,8 @@ async function loadFallbackSafe(
   }
 }
 
-/** Lazily resolve the fallback model; never throws (fallback is best-effort). */
-async function resolveFallbackModelSafe(
-  source: string,
-): Promise<{ model: LanguageModel; modelString: string } | null> {
-  try {
-    const { resolveFallbackModel } = await import('@/lib/server/llm-fallback');
-    return await resolveFallbackModel();
-  } catch (err) {
-    log.warn(`[${source}] Fallback model resolution failed, skipping fallback:`, err);
-    return null;
-  }
+function requiresExactModel(source: string): boolean {
+  return source === 'verify-model' || source.startsWith('eval-');
 }
 
 type ModelV3 = Parameters<typeof wrapLanguageModel>[0]['model'];
@@ -785,6 +757,7 @@ function withStreamFallback(
     try {
       const result = await served.doStream({
         ...params,
+        maxOutputTokens: fallbackMaxOutputTokens(params.maxOutputTokens, fallback.outputWindow),
         providerOptions: providerOptionsFor(fallback) as typeof params.providerOptions,
       });
       return track(result, served);
@@ -867,7 +840,9 @@ export function streamLLM<T extends StreamTextParams>(
   // withStreamFallback); a caller with its own fallback handling opts out.
   // Its usage is recorded per step, against the model that served the step.
   const attached =
-    fallbackOptions?.enabled === false ? undefined : attachedModelFallback(params.model);
+    fallbackOptions?.enabled === false || requiresExactModel(source)
+      ? undefined
+      : attachedModelFallback(params.model);
   const state: StreamFallbackState = { contentStarted: false, primaryAttempts: 0, servedBy: [] };
   const streamsWithFallback = attached !== undefined && typeof params.model === 'object';
   const original = params;

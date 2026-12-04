@@ -32,6 +32,7 @@ import {
 } from './scene-tts';
 import { toGenerationContent } from './generation-content';
 import { checkScenesAgainstSkill } from './skills';
+import { interactiveRuntimeFeedback } from './interactive-runtime';
 import { mayNameAPoolAsset } from '@/lib/media/media-placeholder';
 import { isMediaPlaceholder } from '@/lib/store/media-generation';
 import { createLogger } from '@/lib/logger';
@@ -105,7 +106,11 @@ const SceneParams = Type.Object({
         width: Type.Optional(Type.Number({ minimum: 1 })),
         height: Type.Optional(Type.Number({ minimum: 1 })),
       }),
-      { maxItems: 8 },
+      {
+        maxItems: 8,
+        description:
+          'Images this page must show. src is a use_material_media or generate_image id (ast_...), an HTTP(S) URL, or a same-origin path. description says what the figure shows and what the learner should read from it. Give width/height from the material listing when known.',
+      },
     ),
   ),
 });
@@ -291,7 +296,7 @@ export function buildGenerationTools(deps: GenerationToolDeps): AgentTool<never,
     name: 'generate_scene',
     label: 'Generate page',
     description:
-      'Generate and durably persist one page from an explicit title, type, and brief. Reusing an order replaces that page. Content and look are separate inputs: brief and materialFacts say what the page teaches; for a slide, design says how it looks (style and layout) and is rejected for other page types. Interactive pages accept widgetType (simulation/diagram/code/game/visualization3d) plus a matching widgetOutline object; both are rejected for other page types.',
+      'Generate and durably persist one page from an explicit title, type, and brief. Reusing an order replaces that page. Content and look are separate inputs: brief and materialFacts say what the page teaches; for a slide, design says how it looks (style and layout) and is rejected for other page types. Interactive pages accept widgetType (simulation/diagram/code/game/visualization3d) plus a matching widgetOutline object; both are rejected for other page types. To put a source figure, table image or generated image on the page, pass it in `media`: one { src, description, width, height } per image, where src is the id returned by use_material_media or generate_image. The content model places them; a page generated without `media` has no images.',
     parameters: SceneParams,
     async execute(_callId, params, signal) {
       if (!Number.isInteger(params.order) || params.order < 1) {
@@ -542,6 +547,12 @@ export function buildGenerationTools(deps: GenerationToolDeps): AgentTool<never,
         ...(skillViolations.length ? { skillViolations } : {}),
         detail: `page ${scene.order} persisted`,
       });
+      const runtimeFeedback = await interactiveRuntimeFeedback(
+        deps.checkInteractiveRuntime,
+        persisted,
+        doc.stage,
+        signal ?? deps.abortSignal,
+      );
       return result(
         `Page ${scene.order} "${scene.title}" persisted.${
           skillViolations.length
@@ -551,7 +562,7 @@ export function buildGenerationTools(deps: GenerationToolDeps): AgentTool<never,
           mediaPlaceholders.length
             ? ` ${mediaPlaceholders.length} media placeholder(s) still render as skeletons.`
             : ''
-        }`,
+        }${runtimeFeedback}`,
         {
           sceneId: scene.id,
           order: scene.order,
@@ -642,10 +653,15 @@ export function buildGenerationTools(deps: GenerationToolDeps): AgentTool<never,
       }
       const voiceNote =
         audio?.voice && audio.generated > 0 ? ` ${describeNarrationVoice(audio.voice)}` : '';
+      // Without a TTS capability the speech lines stay silent. Say so, with the
+      // reason generate_tts gives, instead of reporting nothing; the actions
+      // themselves were persisted, so this is a note, not an error.
       const narration =
         audio?.available === true
           ? ` Narration audio: ${audio.generated} generated, ${audio.skipped} skipped, ${formatTtsFailureTally(audio.failed)}.${voiceNote}`
-          : '';
+          : audio?.available === false && actions.some((action) => action.type === 'speech')
+            ? ' Narration audio was skipped: no enabled server TTS capability is available.'
+            : '';
       return result(`Persisted ${actions.length} known actions for "${scene.title}".${narration}`, {
         sceneId: scene.id,
         actions,

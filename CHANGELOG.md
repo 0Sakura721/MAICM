@@ -6,6 +6,197 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-04
+
+1.6.1 brings **workbench file attachments with thumbnails, context-limit new-chat recovery, per-model video option validation for Seedance and Kling, and classroom/runtime stability fixes**, alongside GLM-5.4 and MiniMax Flash effort controls and the removal of retired image models from built-in catalogs.
+
+Coming from 1.6.0:
+
+- Read **Behavior Changes** below before upgrading: retired Seedream, GPT Image 1.x, and Lemonade `sd-cpp` image models are removed from built-in catalogs; Seedance and Kling now validate video options per model locally and default unset resolutions to `720p` (`std` mode on Kling).
+
+### Behavior Changes
+
+- Models: remove retired image models from the built-in catalogs. Saved model IDs are not rewritten: [#2461](https://github.com/THU-MAIC/OpenMAIC/pull/2461) (by @LING-6150)
+  - seedream: `doubao-seedream-5-0-260128`, `doubao-seedream-5-0-lite-260128`, `doubao-seedream-4-5-251128` and `doubao-seedream-4-0-250828` (end of service on Ark November 24, 2026; for the old 4.0, Ark suggests migrating to the new 4.0). The catalog now lists `doubao-seedream-5-5-261028` and `doubao-seedream-4-0-260415`, and a Seedream slot without a model now uses Seedream 5.5.
+  - seedream, saved workspace slots: a deployment Seedream provider used only as `image: <provider>`, with `doubao-seedream-5-0-260128` not listed in its `models`, no longer authorizes that ID, because the first catalog model is also the model such a provider authorizes. A workspace that explicitly saved that ID now shows its image slot as invalid in Course Model Config, and image generation returns HTTP 403 `PROVIDER_DISABLED` without calling the provider. Ark ended service for that ID on November 24, 2026, so on a deployment that calls Ark directly these requests already failed at Ark before this change. To recover, set the slot to follow the deployment default or pick another authorized model. An operator whose gateway still serves the old ID can authorize it in `providers.<id>.models`.
+  - openai-image: `gpt-image-1` (shut down October 23, 2026), `gpt-image-1.5`, `gpt-image-1-mini` and `chatgpt-image-latest` (shut down December 1, 2026). Use `gpt-image-2`.
+  - lemonade: `sd-cpp`, which Lemonade's built-in model registry lists as a recipe, not a model. Use `SD-Turbo` or another installed image model.
+- Video: Seedance checks video options against the selected model before calling Ark. An unset resolution now defaults to 720p instead of 480p for new requests; resumed tasks are unaffected. An explicit value the model does not accept is rejected locally with the supported values: `POST /api/generate/video` returns HTTP 400 `INVALID_REQUEST`, course generation fails only that media item, and the agent's `generate_video` call returns an error at once. Course generation and media retry send 16:9 when no aspect ratio is given; the agent sends `adaptive`. Seedance 2.0 accepts `4k`, and all Seedance 2.0 models accept the `adaptive` aspect ratio and a duration of `-1` (the model chooses). [#2459](https://github.com/THU-MAIC/OpenMAIC/pull/2459) (by @LING-6150)
+- Video: course outlines request only the aspect ratios the video slot's model accepts, and for Seedance the agent's `generate_video` parameters list exactly the selected model's aspect ratios, resolutions and durations. `@openmaic/generation` 0.3.36 exports `OUTLINE_ASPECT_RATIOS` and `formatOutlineAspectRatios` and accepts `videoAspectRatios` in the outline prompt context. [#2468](https://github.com/THU-MAIC/OpenMAIC/pull/2468) (by @LING-6150)
+- Video: Kling checks video options against the selected model before calling Kling, and requests the resolution it is given instead of always 1080p. An unset resolution now defaults to Kling's documented 720p (`std` mode) instead of 1080p (`pro`); request `1080p` for the previous output. An explicit value the model does not accept (for example `480p`, `4k`, `4:3`, or a duration other than 5 or 10 s) is rejected locally with the supported values instead of being replaced. `kling-v1-6` and other Kling model IDs are checked against the Kling V2.6 values. Existing tasks continue to be polled without revalidation or resubmission; reported dimensions remain estimates and may change. [#2480](https://github.com/THU-MAIC/OpenMAIC/pull/2480) (by @LING-6150)
+
+### Features
+
+- Workbench: add a composer attachment area with thumbnails and any-file paste and drag-and-drop. [#2454](https://github.com/THU-MAIC/OpenMAIC/pull/2454) (by @LING-6150)
+- Workbench: a conversation that hit the model's context limit offers "Start a new chat" on its terminal notice. When the history is too large even to be summarized, its composer also closes with a placeholder saying why, instead of accepting messages that would fail again. [#2363](https://github.com/THU-MAIC/OpenMAIC/pull/2363), related to [#2338](https://github.com/THU-MAIC/OpenMAIC/issues/2338) (by @CXuPercy)
+- Models: add GLM-5.4 and MiniMax Flash reasoning effort controls. [#2465](https://github.com/THU-MAIC/OpenMAIC/pull/2465) (by @playmaker)
+
+### Bug Fixes
+
+- Classroom & chat: stop repeated Pi Director terminal rejections when no new agent results arrive, and show failed Q&A/discussion turns as a top-center toast when Chat is collapsed. [#2477](https://github.com/THU-MAIC/OpenMAIC/pull/2477), [#2479](https://github.com/THU-MAIC/OpenMAIC/pull/2479) (by @LING-6150)
+- Agent runtime & PBL v3: let running agent sessions finish their active turn on shutdown, coordinate PBL sandbox maintenance across replicas, and reuse the PBL instructor prompt prefix across teaching turns. [#2372](https://github.com/THU-MAIC/OpenMAIC/pull/2372) (by @CXuPercy), [#2473](https://github.com/THU-MAIC/OpenMAIC/pull/2473), [#2472](https://github.com/THU-MAIC/OpenMAIC/pull/2472) (by @Irisdai517)
+- Slide renderer & classic mode: prevent malformed tables from crashing slide previews, and reflect configured material upload limits in classic mode. [#2470](https://github.com/THU-MAIC/OpenMAIC/pull/2470) (by @playmaker), [#2458](https://github.com/THU-MAIC/OpenMAIC/pull/2458) (by @YizukiAme)
+- Media, providers, docs & i18n: size `generate_image` requests with the configured provider and model, return the wrapped stream for Lemonade streaming chat, translate lecture note jump labels and model discovery into Brazilian Portuguese, and clean up stale root files while moving the ComfyUI guide to docs. [#2460](https://github.com/THU-MAIC/OpenMAIC/pull/2460) (by @LING-6150), [#2462](https://github.com/THU-MAIC/OpenMAIC/pull/2462) (by @patrickpy), [#2469](https://github.com/THU-MAIC/OpenMAIC/pull/2469), [#2467](https://github.com/THU-MAIC/OpenMAIC/pull/2467) (by @jepharaujo), [#2464](https://github.com/THU-MAIC/OpenMAIC/pull/2464)
+
+### Packages
+
+- `@openmaic/dsl` 0.13.1 (was 0.13.0), `@openmaic/generation` 0.3.36 (was 0.3.35), and `@openmaic/renderer` 0.2.6 (was 0.2.5), all already tagged and on npm.
+
+### Known issues
+
+- The 1.6.0 known issues still apply.
+
+## [1.6.0] - 2026-12-02
+
+1.6.0 brings **a guided PBL tutor companion with project explanation boards, an opt-in PostgreSQL video export queue, and package-only slide rendering**, alongside voice dictation in the workbench, Token Plan quota visibility, MiniMax voice management, and the retirement of legacy provider configuration paths.
+
+Coming from 1.5.0:
+
+- Read **Breaking Changes** below before upgrading: legacy provider environment variables, `server-providers.yml`, `/api/server-providers`, and deprecated provider headers (`x-api-key`, `x-model`, `x-model-routes`, etc.) are retired in favor of `openmaic.yml` and Model Settings.
+- Read **Behavior Changes** below: the legacy in-app slide canvas and element renderers (together with `NEXT_PUBLIC_MAIC_PLAYBACK_RENDERER_ENABLED` and `NEXT_PUBLIC_MAIC_EDITOR_RENDERER_ENABLED`) are removed; classroom playback, the slide editor, and the whiteboard always use `@openmaic/renderer` and `@openmaic/editor`.
+- New additive PostgreSQL tables for durable video export (`RENDER_DURABLE_QUEUE`, off by default) and Sign in with ChatGPT (preview) are created lazily only when those features are used.
+
+### Breaking Changes
+
+- Provider configuration: migrate provider environment variables, `server-providers.yml`, `DEFAULT_MODEL`, `MODEL_FALLBACK` and `MODEL_ROUTES` to `openmaic.yml` or Model Settings. Startup logs the names of detected legacy settings at error level and continues so a workspace without a model can open first-run setup. Existing `${VAR}` references and operator force-off settings still work. [#2423](https://github.com/THU-MAIC/OpenMAIC/pull/2423) (by @LING-6150)
+- API clients: remove deprecated provider headers such as `x-api-key`, `x-model`, and `x-model-routes`. The server returns HTTP 400 with migration instructions; `/api/health` ignores deprecated provider headers. Replace `/api/server-providers` with `/api/generate-classroom/capabilities` for generation capabilities or `/api/health` for scene concurrency. [Migration guide](packages/docs/content/docs/configuration.mdx#migrating-from-the-legacy-configuration) [#2423](https://github.com/THU-MAIC/OpenMAIC/pull/2423) (by @LING-6150)
+
+### Behavior Changes
+
+- Slides: the old in-app slide canvas and element renderers are removed, together with the `NEXT_PUBLIC_MAIC_PLAYBACK_RENDERER_ENABLED` and `NEXT_PUBLIC_MAIC_EDITOR_RENDERER_ENABLED` build flags. Classroom playback and the slide editor always use `@openmaic/renderer` and `@openmaic/editor`; a build that set either flag to `false` now gets the package canvases. The whiteboard also renders through `@openmaic/renderer`, keeping its entrance and clear animations, code typing, selectable text and code, and generated-media states. A generated image or video now shows as soon as its completion arrives on every slide surface, instead of after the course syncs. `@openmaic/renderer` 0.2.5 adds a `selectable` option to `SlideElement` and exports `SLIDE_RENDERER_STYLES` for hosts that draw elements outside `SlideCanvas`. [#2442](https://github.com/THU-MAIC/OpenMAIC/pull/2442), closes [#2441](https://github.com/THU-MAIC/OpenMAIC/issues/2441)
+- Models: remove retired video models from the built-in catalogs (existing saved IDs remain user-managed): [#2424](https://github.com/THU-MAIC/OpenMAIC/pull/2424) (by @LING-6150)
+  - seedance: `doubao-seedance-1-0-pro-250528` and `doubao-seedance-1-0-pro-fast-251015` (shut down November 24, 2026, not migrated automatically), `doubao-seedance-1-0-lite-t2v-250428` (shut down May 11, 2026). Use `doubao-seedance-2-0-mini-260615`.
+  - openrouter-video: `kwaivgi/kling-v3.0-pro`, which no OpenRouter endpoint serves any more. Use `google/veo-3.1` or `bytedance/seedance-2.5`, or Kling through the built-in Kling provider.
+
+### Features
+
+- PBL v3: add a tutor companion and project explanation boards, acknowledge learner answers before advancing guided steps, let course authors label decision inputs and configure role narration voices, and guide learners to the completion report when a project finishes. [#2382](https://github.com/THU-MAIC/OpenMAIC/pull/2382), [#2427](https://github.com/THU-MAIC/OpenMAIC/pull/2427), [#2429](https://github.com/THU-MAIC/OpenMAIC/pull/2429), [#2430](https://github.com/THU-MAIC/OpenMAIC/pull/2430), [#2436](https://github.com/THU-MAIC/OpenMAIC/pull/2436) (by @Irisdai517)
+- Video export: keep video export jobs in PostgreSQL behind `RENDER_DURABLE_QUEUE`, stop admitting new render jobs on `SIGTERM` for graceful shutdowns, and log a sanitized failure reason when a render job fails. [#2410](https://github.com/THU-MAIC/OpenMAIC/pull/2410), [#2411](https://github.com/THU-MAIC/OpenMAIC/pull/2411) (by @LING-6150), [#2406](https://github.com/THU-MAIC/OpenMAIC/pull/2406)
+- Workbench: dictate directly into the composer using the shared speech button. [#2418](https://github.com/THU-MAIC/OpenMAIC/pull/2418)
+- Token Plan & model settings: show Token Plan quotas and hide capabilities a tier lacks; add an opt-in per-model vision flag for custom models; dispatch image and video providers through a unified server registry. [#2398](https://github.com/THU-MAIC/OpenMAIC/pull/2398), [#2453](https://github.com/THU-MAIC/OpenMAIC/pull/2453) (by @LING-6150), [#2443](https://github.com/THU-MAIC/OpenMAIC/pull/2443) (by @Cham1229)
+- Providers & voices: Sign in with ChatGPT on personal installations (preview), MiniMax voice management in TTS settings, and `MiniMax-M3.1-Flash` in the built-in catalog. [#2437](https://github.com/THU-MAIC/OpenMAIC/pull/2437), [#2361](https://github.com/THU-MAIC/OpenMAIC/pull/2361) (by @YizukiAme), [#2447](https://github.com/THU-MAIC/OpenMAIC/pull/2447) (by @SaladDay)
+
+### Bug Fixes
+
+- Slide editor: portal the LaTeX formula dialog above the editor chrome so it is not clipped. [#2425](https://github.com/THU-MAIC/OpenMAIC/pull/2425) (by @cosarah)
+- Classroom & chat: split Native discussion speech at whiteboard actions, preserve bracketed speech across streamed output, report rejected drawing actions to the Director, include learner text in the director state message, and handle stream errors without waiting for a loading drawing. [#2397](https://github.com/THU-MAIC/OpenMAIC/pull/2397), [#2413](https://github.com/THU-MAIC/OpenMAIC/pull/2413), [#2375](https://github.com/THU-MAIC/OpenMAIC/pull/2375), [#2432](https://github.com/THU-MAIC/OpenMAIC/pull/2432), [#2440](https://github.com/THU-MAIC/OpenMAIC/pull/2440) (by @LING-6150)
+- Classroom & playback: show mobile suggested replies in chat, keep the completion card above PBL workspaces, leave arrow keys to a focused video, and hide raw interactive runtime errors from viewers. [#2435](https://github.com/THU-MAIC/OpenMAIC/pull/2435) (by @xuyuanwei678), [#2412](https://github.com/THU-MAIC/OpenMAIC/pull/2412) (by @LING-6150), [#2433](https://github.com/THU-MAIC/OpenMAIC/pull/2433) (by @chuenchen309), [#2404](https://github.com/THU-MAIC/OpenMAIC/pull/2404)
+- PBL v3: preserve spoken handoffs across whiteboard actions, scale the companion project cover in narrow panels, and drop Markdown-wrapped `NONE` narration while localizing the empty-turn notice. [#2426](https://github.com/THU-MAIC/OpenMAIC/pull/2426), [#2428](https://github.com/THU-MAIC/OpenMAIC/pull/2428) (by @Irisdai517), [#2401](https://github.com/THU-MAIC/OpenMAIC/pull/2401) (by @cosarah)
+- Generation & import: report interactive page runtime errors back to the authoring agent, run interactive runtime checks without inlining libraries in the app process, declare shared diagram reveal state so narration advances reliably, and number imported classroom scenes starting from 1. [#2405](https://github.com/THU-MAIC/OpenMAIC/pull/2405), [#2416](https://github.com/THU-MAIC/OpenMAIC/pull/2416), [#2403](https://github.com/THU-MAIC/OpenMAIC/pull/2403), [#2439](https://github.com/THU-MAIC/OpenMAIC/pull/2439) (by @LING-6150)
+- Video export: resolve chunk-plan fonts offline instead of failing export, place clips and effects against the slide's own size, and pass the proxied fetcher when inlining interactive-scene HTML. [#2421](https://github.com/THU-MAIC/OpenMAIC/pull/2421), [#2380](https://github.com/THU-MAIC/OpenMAIC/pull/2380) (by @cosarah), [#2431](https://github.com/THU-MAIC/OpenMAIC/pull/2431) (by @chuenchen309)
+- Media, providers, build & i18n: download MiniMax image results over HTTPS, report invalid model discovery responses, run the Docker server with async context frames, stop Turbopack tracing runtime filesystem paths into standalone builds, and translate project labels into Brazilian Portuguese. [#2385](https://github.com/THU-MAIC/OpenMAIC/pull/2385) (by @LING-6150), [#2391](https://github.com/THU-MAIC/OpenMAIC/pull/2391) (by @DivyamTalwar), [#2434](https://github.com/THU-MAIC/OpenMAIC/pull/2434), [#2445](https://github.com/THU-MAIC/OpenMAIC/pull/2445) (by @rome-xi), [#2448](https://github.com/THU-MAIC/OpenMAIC/pull/2448) (by @jepharaujo)
+
+### Packages
+
+- `@openmaic/editor` 0.0.14 (was 0.0.13), `@openmaic/generation` 0.3.35 (was 0.3.33), `@openmaic/renderer` 0.2.5 (was 0.2.4), and `@openmaic/storage` 0.39.5 (was 0.39.4), all already tagged and on npm.
+
+### Known issues
+
+- The 1.5.0 known issues still apply, except [#2365](https://github.com/THU-MAIC/OpenMAIC/issues/2365), which [#2412](https://github.com/THU-MAIC/OpenMAIC/pull/2412) resolved.
+
+## [1.5.0] - 2026-11-24
+
+1.5.0 is the general release of **a brand-new home, redesigned end to end** (see [1.5.0-rc.1](#150-rc1---2026-11-10) and the release candidates after it). With the workbench enabled (`NEXT_PUBLIC_WORKBENCH_ENABLED`, still off by default), the home page is the workbench: the course takes shape beside the conversation, and one full-screen classroom handles both learning and editing. This section collects what is new in 1.5.0 beyond [1.5.0-rc.3](#150-rc3---2026-11-17): the workspace home and the classroom adapt to phones, slide editing and playback move to the package canvases, long agent conversations are compacted instead of failing at the provider, Token Plan gains international plans, and the video export dialog shows the render queue.
+
+Coming from 1.4.x:
+
+- Read **Breaking Changes** under [1.5.0-rc.1](#150-rc1---2026-11-10): `NEXT_PUBLIC_PRO_WORKBENCH_ENABLED` is renamed to `NEXT_PUBLIC_WORKBENCH_ENABLED`, and deployments that run the agent runtime get a one-way agent-session migration (stop every 1.4.x instance first; roll back by restoring the database).
+- Coming from 1.5.0-rc.3, there are no new migrations.
+- Upgrade the render-service image together with the app: the export dialog's queue position needs the new `queuePosition` field. An older render service still works, without the queue position.
+- Read **Behavior Changes** below: the package canvases become the default for slide editing and playback, and conversation compaction is on by default where the agent runtime runs.
+
+### Behavior Changes
+
+- Slides: classroom playback and the slide editor use the package canvases (`@openmaic/renderer` and `@openmaic/editor`) by default. Imported label insets, formula fit, cropped images, text layout and editor zoom are preserved, and double-click on a blank canvas inserts text again. To keep the old canvases for this release, set `NEXT_PUBLIC_MAIC_PLAYBACK_RENDERER_ENABLED=false` or `NEXT_PUBLIC_MAIC_EDITOR_RENDERER_ENABLED=false` before building. [#2339](https://github.com/THU-MAIC/OpenMAIC/pull/2339) (by @xuyuanwei678)
+- Agent runtime: conversation compaction is on by default. When a session nears the agent model's context window, older turns are summarized with the conversation's own model and the summary is appended to the session as a compaction entry; raw entries are never deleted. Every model call is checked against the model's budget first: a request still over budget is not sent, the run ends once as `failed` with `CONTEXT_BUDGET_EXCEEDED` and is not retried, and the workbench asks the user to start a new chat. `OPENMAIC_AGENT_COMPACTION_ENABLED=false` turns compaction off and keeps the budget check; `OPENMAIC_AGENT_COMPACTION_RESERVE_TOKENS` and `OPENMAIC_AGENT_COMPACTION_KEEP_RECENT_TOKENS` override the window-scaled defaults. Teaching runs and the classroom Director keep their own context handling. [#2324](https://github.com/THU-MAIC/OpenMAIC/pull/2324)
+- Classroom: Native Child agents can read public web pages with a `fetch_url` tool when the `webFetch` slot resolves. A read returns at most the first 2,000 characters as untrusted page text, goes through the shared reader's URL safety checks, and shows as an inline tag in classroom chat, as `web_search` now does. Set `webFetch: null` to remove the tool while keeping web search. [#2340](https://github.com/THU-MAIC/OpenMAIC/pull/2340) (by @LING-6150)
+
+### Features
+
+- Classroom: phone portrait and landscape layouts reuse the existing playback, roundtable, conversation and course-completion components. Touch controls, materials panels, quiz focus and a compact landscape dock preserve playback and interactive-page state across panel and orientation changes. PBL projects direct phone learners to a computer. [#2313](https://github.com/THU-MAIC/OpenMAIC/pull/2313) (by @xuyuanwei678)
+- Workbench: the workspace home works on phones. Courses, materials, previous chats and search open from the header through a drawer that reuses the desktop rail, the courses toolbar wraps and renames through a dialog, and the home composer follows the visible viewport when the keyboard opens. Developers can set `OPENMAIC_DEV_ORIGINS` to test from a phone on the same network. [#2349](https://github.com/THU-MAIC/OpenMAIC/pull/2349) (by @xuyuanwei678)
+- Workbench: when a conversation is compacted, a divider marks the point ("Earlier messages were summarized to continue this conversation") and expands to the summary and the before/after counts; it stays after a refresh. When compaction cannot bring the context under budget, the notice names the reason and the next step. [#2368](https://github.com/THU-MAIC/OpenMAIC/pull/2368) (by @CXuPercy)
+- Workbench: a course without slides gets a cover from its first interactive page, rendered live in a sandboxed, non-interactive frame, instead of the blank-page glyph. [#2233](https://github.com/THU-MAIC/OpenMAIC/pull/2233) (by @CXuPercy)
+- Token Plan: the page switches between mainland and international plans. Each side lists only the plans that region's accounts can use, and every capability of a plan points at that region's site. New international plans for MiniMax (`api.minimax.io`, M Plan `sk-cp-` keys) and Kimi. [#2352](https://github.com/THU-MAIC/OpenMAIC/pull/2352) (by @LING-6150)
+- Model settings: a context window can be declared per chat model the built-in catalogue does not describe — in the model edit dialog for user-configured services, and as `modelContextWindows` under a provider in `openmaic.yml`. Compaction and the context budget check plan with the declared window instead of the 128k fallback; catalogue metadata still wins where it applies (except on an OpenAI-compatible endpoint, where the declaration also covers a name-colliding catalogue hit). [#2370](https://github.com/THU-MAIC/OpenMAIC/pull/2370) (by @CXuPercy)
+- Video export: while the render service is busy, the export dialog says the job is queued and shows its position, then "Uploading…" and "Rendering slides and collecting assets…" until progress starts to move, instead of sitting at 0%. [#2381](https://github.com/THU-MAIC/OpenMAIC/pull/2381) (by @cosarah)
+
+### Behavior Changes
+
+- Agent runtime: on shutdown (SIGTERM, for example during a rolling deploy) the session runner stops claiming and lets running sessions finish their current step — the in-flight model call and the tool batch it requests — before handing off, instead of interrupting them at once. They no longer show as recovering unless a step was cut by the grace period, the model output being generated is not discarded, and tool calls that completed are not run again. A session handed off mid-step by an instance that ran out of grace is interrupted and resumed by another instance as before; one still setting up when shutdown begins is handed off before its first model call, and a message sent while an instance drains is answered by the next one. `OPENMAIC_AGENT_RUNTIME_STOP_TIMEOUT_MS` (default 10000; 5000 under `pnpm dev`, which hands sessions off at once as before) sets how long shutdown waits; its last 5 s hand off any step that is still running, and the platform's SIGTERM grace should be longer (Docker's default 10 s is only just enough for the default). The production server (`pnpm start` or the Docker image) now exits once this shutdown is done: Next.js still stops accepting connections at once and lets open requests finish (until the shutdown is done, or 10 s after the signal if that is later), but it no longer exits before running sessions and the other background workers have finished. Course generation runs are therefore released on shutdown: they continue at once instead of after their lease expires, and the handoff no longer counts toward `OPENMAIC_AGENT_RUNTIME_MAX_ATTEMPTS`. The bundled Compose setup now gives the app `stop_grace_period: 30s` and waits 25000 (set in `docker-compose.defaults.env`). A schema refusal hands running sessions off at once. In the logs, the runner's stop line counts how running sessions ended, a settled run that resumed an interrupted one is marked `resumed`, and a session reaching the attempt limit logs a warning. [#2332](https://github.com/THU-MAIC/OpenMAIC/issues/2332)
+
+### Bug Fixes
+
+- Home: on a deployment with `ACCESS_CODE`, the home pages wait for the access code before loading courses and folders, so "Persistence is unavailable" no longer flashes behind the access-code dialog. [#2318](https://github.com/THU-MAIC/OpenMAIC/pull/2318), fixes [#2311](https://github.com/THU-MAIC/OpenMAIC/issues/2311)
+- Documents (MinerU): figures in the later chapters of a long, equation-heavy PDF are kept again. MinerU crops every display equation into an image, but its Markdown already carries the equation as LaTeX and never names the crop; those crops no longer take image places (an equation recognized without its content, only its number, keeps its crop). Charts now carry their page and caption like other figures, and one document keeps up to 300 images instead of 100 (derived images do not count toward the material limit). Documents already parsed keep their images until parsed again. [#2384](https://github.com/THU-MAIC/OpenMAIC/pull/2384) (by @LING-6150)
+- Theme: text on primary buttons is light in dark mode, which brings enabled buttons above the WCAG AA contrast ratio and makes disabled ones readable. [#2396](https://github.com/THU-MAIC/OpenMAIC/pull/2396) (by @LING-6150)
+- Workbench: when the agent asks a question, the answer form shows in the preview at once instead of after the previous scene's exit animation, which could stall in a covered or background window and leave no answer form on screen. [#2353](https://github.com/THU-MAIC/OpenMAIC/pull/2353) (by @CXuPercy)
+- Agent runtime: when no server TTS is available, the `generate_actions` result says narration audio was skipped, so the agent no longer reports a page as finished while its speech lines have no audio. [#2374](https://github.com/THU-MAIC/OpenMAIC/pull/2374) (by @miscos330)
+- Classroom: the course completion card shows above an interactive last page without reloading it, and stays open across full screen so Escape still closes it. [#2342](https://github.com/THU-MAIC/OpenMAIC/pull/2342) (by @LING-6150)
+- Interactive pages: the browser's benign ResizeObserver loop notice no longer shows the "this interactive failed to run" banner on healthy pages. [#2315](https://github.com/THU-MAIC/OpenMAIC/pull/2315)
+- Generated interactive pages: the page-writing prompts now require an element marked `hidden` to stay hidden under an author `display` rule and to be shown by removing the attribute, a canvas to sit out of the layout flow of the container it is sized from and to draw in CSS pixels on high-density screens, and reset to rerender every readout through the same render path as startup. The simulation, game and reveal examples follow these rules. This prevents a false "canvas unavailable" message, a canvas that grows until it is blank, and readouts left from the previous run. Scenes generated before this change keep their HTML. [#2348](https://github.com/THU-MAIC/OpenMAIC/pull/2348) (by @cosarah)
+- Roundtable discussion: browser-native speech is spoken one sentence at a time, as in lecture playback. A sentence that fails or never finishes is skipped instead of leaving every later speaker silent, pause and resume restart the current sentence, and the speech speed, playback speed, volume and mute settings now apply, from the next sentence on. Browser speech in lectures and discussions no longer splits decimals, version numbers, domains or abbreviations such as "e.g." into separate sentences. [#2325](https://github.com/THU-MAIC/OpenMAIC/pull/2325) (by @cosarah)
+- Standalone player: a choice question whose answer key is empty no longer awards points to an unanswered submission. [#2390](https://github.com/THU-MAIC/OpenMAIC/pull/2390) (by @DivyamTalwar)
+- Standalone player: Left and Right stay with focused video and audio controls instead of changing the scene. [#2389](https://github.com/THU-MAIC/OpenMAIC/pull/2389) (by @DivyamTalwar)
+- Standalone player: a video that never finishes buffering no longer stalls the course; its startup wait is capped at one minute (pause-aware) and cancelling playback releases it at once. [#2395](https://github.com/THU-MAIC/OpenMAIC/pull/2395) (by @DivyamTalwar)
+- Model settings: the add-provider dialog says why a name with no letter a–z or digit (one written only in Chinese, say) cannot be added, instead of leaving the Add button disabled without a word. Its example name is now `my-relay`: the old one was saved as `openai` in the Chinese, Korean and Arabic interfaces, which listed the new endpoint as the built-in OpenAI service. The hint under the Model ID field no longer claims the context window comes from the built-in catalogue. [#2370](https://github.com/THU-MAIC/OpenMAIC/pull/2370) (by @CXuPercy)
+- PBL v3: Start learning explains why it is unavailable in terms of starting the project, and activating it moves focus to the learning conversation. [#2320](https://github.com/THU-MAIC/OpenMAIC/pull/2320) (by @Irisdai517)
+- PBL v3: after a failed refresh, cached project files stay read-only with a **Retry read** action, local drafts are kept, and healthy files save independently. [#2310](https://github.com/THU-MAIC/OpenMAIC/pull/2310) (by @Irisdai517)
+- PBL v3: a single milestone and a single result use the full row in the overview and report, and completed plan and code reviews stay in the learning report and share card after a later file edit. [#2347](https://github.com/THU-MAIC/OpenMAIC/pull/2347) (by @Irisdai517)
+- PBL v3: workbench polish: Copy stays visible under each tutor reply, Close sits inside the file tab with long names truncated, pending edits show a spinner and a successful write a short "Saved", panel headers line up at one height, and the message field grows with the draft. [#2379](https://github.com/THU-MAIC/OpenMAIC/pull/2379) (by @Irisdai517)
+- Workbench: no React key warning from the language menu. [#2358](https://github.com/THU-MAIC/OpenMAIC/pull/2358) (by @YizukiAme)
+
+### Packages
+
+- `@openmaic/editor` 0.0.13 (was 0.0.12), `@openmaic/generation` 0.3.33 (was 0.3.32) and `@openmaic/renderer` 0.2.4 (was 0.2.2), all already on npm. Other packages are unchanged from 1.5.0-rc.3.
+
+### Known issues
+
+- A viewer cannot yet copy someone else's course into their own library in one step. Until then, export the classroom ZIP from the classroom page and import it in My courses (courses with PBL scenes excepted). [#2223](https://github.com/THU-MAIC/OpenMAIC/issues/2223)
+- My courses pins and order, the rail fold and the tours' progress are kept per browser and do not follow an account to another device.
+- `NEXT_PUBLIC_DOCS_URL` is not passed through the Docker build, so Docker images link Docs to `/docs` on the same origin.
+- The completion card does not appear when the last page is a PBL scene. [#2365](https://github.com/THU-MAIC/OpenMAIC/issues/2365)
+- The 1.4.0 known issues still apply, except [#2122](https://github.com/THU-MAIC/OpenMAIC/issues/2122), which 1.4.2 resolved.
+
+## [1.5.0-rc.3] - 2026-11-17
+
+1.5.0-rc.3 is the third release candidate for 1.5.0. It adds DeepSeek speech recognition, speech synthesis and document OCR (one DeepSeek key now covers them), MiniCPM-OCR as a document parser, and chunked parsing of long PDFs on self-hosted MinerU, which the Pro agent can then read by chapter. In the workbench, an agent question with a recommended answer confirms itself after a short countdown. It also fixes the first-run tour, folder pins, the split-view export menu, PPTX import in the standalone image, editor fonts in the classroom, and several PBL v3 interactions. No upgrade conditions over 1.5.0-rc.2: no new migrations, and the 1.5.0-rc.1 **Breaking Changes** still apply when upgrading from 1.4.x.
+
+### Behavior Changes
+
+- Documents (self-hosted MinerU only): PDFs over 50 pages are parsed in page chunks and merged back into one material, and PDFs over 1000 pages are refused with `too_many_pages` before any request. Set `PDF_MINERU_MAX_PAGES`, `PDF_MINERU_CHUNK_PAGES` and `PDF_MINERU_CHUNK_CONCURRENCY` (defaults 1000 / 50 / 4) to change this. If a chunk still fails after a retry, the document fails with `pages_failed` and the page range. MinerU Cloud, AliDocMind and unpdf are unchanged. [#2269](https://github.com/THU-MAIC/OpenMAIC/pull/2269) (by @LING-6150)
+- LLM fallback: a fallback call is capped at the fallback model's own output limit instead of keeping the primary model's `maxOutputTokens`, and evaluation and `verify-model` calls stay on the requested model. [#2169](https://github.com/THU-MAIC/OpenMAIC/pull/2169) (by @YizukiAme)
+
+### Features
+
+- Providers: DeepSeek speech synthesis (`deepseek-tts`, voices `stella` and `tide`), speech recognition (`deepseek-asr`, up to 120 s per request) and document OCR (`deepseek-ocr`, with figures cropped from PDF pages). The DeepSeek one-key plan now also fills TTS, ASR and document parsing. New variables: `TTS_DEEPSEEK_*`, `ASR_DEEPSEEK_*`, `PDF_DEEPSEEK_OCR_*`. [#2259](https://github.com/THU-MAIC/OpenMAIC/pull/2259)
+- Documents: MiniCPM-OCR as a document parsing provider, through ModelBest's hosted API (`PDF_MINICPM_OCR_API_KEY`) or a self-hosted MiniCPM-OCR web demo (`PDF_MINICPM_OCR_BASE_URL`). [#2236](https://github.com/THU-MAIC/OpenMAIC/pull/2236) (by @Caldalis)
+- Knowledge base: long documents parsed by self-hosted MinerU get a chapter tree, recognized once by the model in the new `material.chapters` slot (it follows the default model unless assigned), and `read_material` lists each chapter with its offset so the Pro agent can jump straight to it. Recognition is optional: if it fails, the material stays parsed without a tree. [#2269](https://github.com/THU-MAIC/OpenMAIC/pull/2269) (by @LING-6150)
+- Workbench: the agent can mark one option of a question as recommended; it is sent automatically after an 8-second countdown that pauses or stops when the user interacts. The countdown can be switched off on the card or in General settings. Long background goes in an optional `details` block, and the preview shows the question as one card. [#2271](https://github.com/THU-MAIC/OpenMAIC/pull/2271)
+
+### Bug Fixes
+
+- Workbench: the first-run tour waits behind the access-code dialog instead of trapping focus under it, and starts only once the guide course has been seeded, so its step count no longer jumps. [#2251](https://github.com/THU-MAIC/OpenMAIC/pull/2251), [#2253](https://github.com/THU-MAIC/OpenMAIC/pull/2253)
+- Workbench: pinned folders keep their pin after a refresh, the tour card stays on screen, and a long chat draft no longer runs under the composer toolbar. [#2250](https://github.com/THU-MAIC/OpenMAIC/pull/2250), [#2252](https://github.com/THU-MAIC/OpenMAIC/pull/2252)
+- Workbench: a course opened in the split view has the Export menu in its header, not only in full screen. [#2272](https://github.com/THU-MAIC/OpenMAIC/pull/2272)
+- Pro workbench: pages built from an uploaded document now show the document's extracted figures. `use_material_media` used to tell the agent to place an image with `patch_stage`, so new pages were generated through `generate_scene` without `media` and showed no figures. Its reply, the `generate_scene` description, the materials prompt and the `stage-design` skill now say to pass each image in `generate_scene.media`. [#2099](https://github.com/THU-MAIC/OpenMAIC/pull/2099) (by @aswanthwuhan)
+- Agent runtime: PPTX import works in the standalone image built from this repository's `Dockerfile`, which failed with `Cannot find package 'linkedom'` because the worker was not bundled. [#2255](https://github.com/THU-MAIC/OpenMAIC/pull/2255) (by @puxiao)
+- Fonts: the Chinese and Latin fonts offered by the slide editor's font picker render in the standalone classroom too, and `Inter` renders everywhere. [#2244](https://github.com/THU-MAIC/OpenMAIC/pull/2244), [#2247](https://github.com/THU-MAIC/OpenMAIC/pull/2247) (by @cosarah)
+- Voice settings mark each saved Qwen/CosyVoice profile cloned for a different clone target as soon as they open, against the target the server now reports with its provider settings, by the same rule the server uses to refuse it. A preview the server refuses with `QWEN_VC_RECLONE_REQUIRED` still marks its profile when the target changes while settings are open, and a successful preview clears the mark. Saved voices and bindings remain unchanged. [#2031](https://github.com/THU-MAIC/OpenMAIC/pull/2031) (by @YizukiAme)
+- PBL v3: first-time learners read the project overview first, and the opening teaching reply starts only when they click **Start learning**. [#2277](https://github.com/THU-MAIC/OpenMAIC/pull/2277) (by @Irisdai517)
+- PBL v3: the composer is simpler while the assistant replies (a red stop button, no repeated busy text); review responses no longer stay pending after their text is complete; invalid step advances explain what to do next; changing teaching state is sent after the reusable history, which keeps prompt caching. [#2257](https://github.com/THU-MAIC/OpenMAIC/pull/2257), [#2258](https://github.com/THU-MAIC/OpenMAIC/pull/2258), [#2268](https://github.com/THU-MAIC/OpenMAIC/pull/2268) (by @Irisdai517)
+- PBL v3: beta workbench polish: stable file names while resizing, no repeated waits when switching between files already read, panels close on an outside click, and submitted decisions and quizzes show as complete. [#2274](https://github.com/THU-MAIC/OpenMAIC/pull/2274) (by @Irisdai517)
+
+### Packages
+
+- `@openmaic/renderer` 0.2.2: adds the opt-in stylesheet `@openmaic/renderer/picker-fonts.css`, which declares the font names the editor's picker writes. [#2244](https://github.com/THU-MAIC/OpenMAIC/pull/2244)
+- All other packages are unchanged from 1.5.0-rc.2.
+
+### Known issues
+
+- The 1.5.0-rc.1 known issues still apply.
+- On a deployment with `ACCESS_CODE`, the "Persistence is unavailable" toast can flash behind the access-code dialog before the code is entered; saved classrooms load normally afterwards. [#2311](https://github.com/THU-MAIC/OpenMAIC/issues/2311)
+
 ## [1.5.0-rc.2] - 2026-11-12
 
 1.5.0-rc.2 is the second release candidate for 1.5.0. It polishes the workbench (drag to fold the rail and the classroom dock, clearer chat status, no duplicate guide course after sign-in), gives Native classroom agents fresh whiteboard state, and fixes PBL previews, assessments and history. No upgrade conditions over 1.5.0-rc.1: no new migrations, and the 1.5.0-rc.1 **Breaking Changes** still apply when upgrading from 1.4.x.

@@ -10,6 +10,22 @@ export function hasTaskDrawer(view: Pick<LearningView, 'state' | 'stage'>): bool
   return view.state.status !== 'completed';
 }
 
+/** A project peek creates a study, but does not consent to its first teaching turn. */
+export function needsInitialStart(view: LearningView): boolean {
+  return (
+    view.needsOpening === true &&
+    view.state.position.milestoneIndex === 0 &&
+    view.state.position.stageIndex === 0 &&
+    view.state.status !== 'completed' &&
+    !view.roleRun &&
+    !view.messages.length &&
+    !view.conversation?.length &&
+    !view.conversationHistory?.length &&
+    !view.recovery?.progressReset &&
+    !view.archiveDiscard
+  );
+}
+
 /** Labels follow authoritative progress; they never authorize a transition. */
 export function learningStep(view: Pick<LearningView, 'state' | 'stage'>): string {
   return stageStep(view.stage);
@@ -56,6 +72,24 @@ export function continueActionLabel(
       ? 'pblV3.journey.enterMilestone'
       : 'pblV3.next',
   );
+}
+
+/** A named step can be acknowledged briefly; generic milestone/Continue labels still need the instruction. */
+export function stageCompletionCopy(
+  view: Pick<LearningView, 'state' | 'milestones' | 'explainBoard' | 'actions'>,
+  t: (key: string, options?: Record<string, unknown>) => string,
+  actionsDisabled: boolean,
+) {
+  const label = continueActionLabel(view, t);
+  const confirmation = t('pblV3.journey.completionHandoff');
+  return {
+    confirmation,
+    instruction:
+      !actionsDisabled && view.actions.includes('next')
+        ? t('pblV3.journey.ready', { action: label })
+        : undefined,
+    afterMention: view.explainBoard && nextLearningStep(view) ? { label, confirmation } : undefined,
+  };
 }
 
 /** Introduction is part of the first installed teaching step. */

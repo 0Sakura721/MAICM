@@ -21,6 +21,19 @@ export const GENUI_FIT_MAX_REFITS = 4;
 /** Overflow, in logical CSS px, small enough to ignore (rounding, hairline borders). */
 export const GENUI_FIT_TOLERANCE = 4;
 
+/**
+ * Slots narrower than this are a phone, not a desktop pane.
+ *
+ * The distinction is what keeps a phone scene readable: a desktop pane at a
+ * 0.5 scale still has real pixels to spare, while a ~360px phone slot fits a
+ * 1280×720 page at about 0.28, which renders a 16px label at 4.5px. Narrow
+ * slots therefore keep {@link GENUI_MIN_LEGIBLE_SCALE} and scroll instead.
+ */
+export const GENUI_NARROW_SLOT_WIDTH = 600;
+
+/** Smallest scale a narrow slot may show a scene at, so its text stays legible. */
+export const GENUI_MIN_LEGIBLE_SCALE = 0.7;
+
 /** Real extent of a page's content, in logical CSS px, as the page measured it. */
 export interface GenUiContentSize {
   readonly width: number;
@@ -28,7 +41,11 @@ export interface GenUiContentSize {
 }
 
 export interface FittedGenUiViewport {
-  /** Screen box the scaled frame covers. Always the whole slot. */
+  /**
+   * Screen box the scaled frame covers. The slot itself, except on a narrow
+   * slot held at the legible floor: the canvas is then wider than the slot and
+   * the box is centred on it, so the wrap scrolls to either edge.
+   */
   readonly box: ClientBox;
   /** Screen pixels per logical CSS pixel. */
   readonly scale: number;
@@ -36,7 +53,10 @@ export interface FittedGenUiViewport {
   readonly width: number;
   /** Logical CSS height of the page's viewport (at least {@link GENUI_LOGICAL_HEIGHT}). */
   readonly height: number;
-  /** Scale the slot gives with no content overflow (the 1280×720 minimum fully on screen). */
+  /**
+   * Scale the slot gives with no content overflow (the 1280×720 minimum fully
+   * on screen), raised to {@link GENUI_MIN_LEGIBLE_SCALE} on a narrow slot.
+   */
   readonly baseScale: number;
   /** The content asked for more room than the scale floor allows; the page scrolls. */
   readonly atFloor: boolean;
@@ -51,16 +71,20 @@ export interface FittedGenUiViewport {
  * scale shrinks until the content fits, but never below
  * {@link GENUI_FIT_MIN_SCALE_RATIO} of the base scale. A slot with no
  * measurable size collapses to scale 0 at the minimum logical size.
+ *
+ * A slot narrow enough to be a phone keeps {@link GENUI_MIN_LEGIBLE_SCALE}
+ * instead of its (much smaller) pure fit, and the wrap scrolls the overflow —
+ * see {@link GENUI_NARROW_SLOT_WIDTH}.
  */
 export function fitGenUiViewport(
   slot: ClientBox,
   content?: GenUiContentSize | null,
 ): FittedGenUiViewport {
-  const baseScale = Math.max(
+  const pureScale = Math.max(
     0,
     Math.min(slot.width / GENUI_LOGICAL_WIDTH, slot.height / GENUI_LOGICAL_HEIGHT),
   );
-  if (baseScale <= 0) {
+  if (pureScale <= 0) {
     return {
       scale: 0,
       baseScale: 0,
@@ -70,6 +94,10 @@ export function fitGenUiViewport(
       box: { left: slot.left, top: slot.top, width: 0, height: 0 },
     };
   }
+  const baseScale =
+    slot.width < GENUI_NARROW_SLOT_WIDTH
+      ? Math.max(pureScale, GENUI_MIN_LEGIBLE_SCALE)
+      : pureScale;
   let scale = baseScale;
   let atFloor = false;
   if (content && content.width > 0 && content.height > 0) {
@@ -78,13 +106,25 @@ export function fitGenUiViewport(
     atFloor = wanted < floor;
     scale = Math.max(wanted, floor);
   }
+  const width = Math.max(GENUI_LOGICAL_WIDTH, slot.width / scale);
+  const height = Math.max(GENUI_LOGICAL_HEIGHT, slot.height / scale);
+  // The frame is the logical canvas at this scale, which overflows the slot
+  // once the narrow floor is in play. Centred, so both edges are as reachable
+  // as the scroll allows.
+  const boxWidth = Math.max(slot.width, width * scale);
+  const boxHeight = Math.max(slot.height, height * scale);
   return {
     scale,
     baseScale,
     atFloor,
-    width: Math.max(GENUI_LOGICAL_WIDTH, slot.width / scale),
-    height: Math.max(GENUI_LOGICAL_HEIGHT, slot.height / scale),
-    box: { left: slot.left, top: slot.top, width: slot.width, height: slot.height },
+    width,
+    height,
+    box: {
+      left: slot.left - (boxWidth - slot.width) / 2,
+      top: slot.top - (boxHeight - slot.height) / 2,
+      width: boxWidth,
+      height: boxHeight,
+    },
   };
 }
 

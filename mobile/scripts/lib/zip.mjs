@@ -56,8 +56,7 @@ function crc32(buffer) {
 function dosDateTime(date) {
   const year = Math.max(1980, date.getFullYear());
   return {
-    time:
-      (date.getHours() << 11) | (date.getMinutes() << 5) | Math.floor(date.getSeconds() / 2),
+    time: (date.getHours() << 11) | (date.getMinutes() << 5) | Math.floor(date.getSeconds() / 2),
     date: ((year - 1980) << 9) | ((date.getMonth() + 1) << 5) | date.getDate(),
   };
 }
@@ -141,7 +140,16 @@ export async function zip(rootDir, outFile, onProgress, options = {}) {
     await write(payload);
 
     const localSize = local.length + nameBytes.length + payload.length;
-    central.push({ nameBytes, method, time, date, checksum, compressed: payload.length, size: content.length, offset });
+    central.push({
+      nameBytes,
+      method,
+      time,
+      date,
+      checksum,
+      compressed: payload.length,
+      size: content.length,
+      offset,
+    });
     offset += localSize;
     bytes += localSize;
 

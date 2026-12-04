@@ -103,7 +103,11 @@ async function main() {
     if (process.platform === 'win32') {
       execFileSync(
         'powershell',
-        ['-NoProfile', '-Command', `Expand-Archive -LiteralPath '${zipPath}' -DestinationPath '${dest}' -Force`],
+        [
+          '-NoProfile',
+          '-Command',
+          `Expand-Archive -LiteralPath '${zipPath}' -DestinationPath '${dest}' -Force`,
+        ],
         { stdio: 'inherit' },
       );
     } else {

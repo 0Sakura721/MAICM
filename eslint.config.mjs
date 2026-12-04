@@ -667,6 +667,15 @@ const eslintConfig = defineConfig([
       'no-restricted-syntax': ['error', ...AI_SDK_DYNAMIC_IMPORT_BAN],
     },
   },
+  // CommonJS shims shipped inside the Android runtime: `require` is that module
+  // system, not a shortcut around ESM. The rule targets import style in ES
+  // modules; applied to a .cjs file it leaves no correct way to write one.
+  {
+    files: ['**/*.cjs'],
+    rules: {
+      '@typescript-eslint/no-require-imports': 'off',
+    },
+  },
 ]);
 
 export default eslintConfig;

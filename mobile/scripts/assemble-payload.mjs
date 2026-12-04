@@ -44,9 +44,7 @@ const require = createRequire(import.meta.url);
 
 const outArg = process.argv.indexOf('--out');
 const outFile = path.resolve(
-  outArg === -1
-    ? path.join(here, '..', 'build', 'payload.zip')
-    : process.argv[outArg + 1],
+  outArg === -1 ? path.join(here, '..', 'build', 'payload.zip') : process.argv[outArg + 1],
 );
 
 /** Directories at the standalone root that are build metadata, not runtime code. */
@@ -257,7 +255,11 @@ async function main() {
         // node-postgres is replaced by the PGlite stand-in. Its own package
         // directories under .pnpm carry the real driver (and pull `pg-types`),
         // which is what made the server answer 500 before.
-        if (/(^|\/)\.pnpm\/(pg|pg-pool|pg-protocol|pg-types|pgpass|pg-connection-string)@/.test(relative)) {
+        if (
+          /(^|\/)\.pnpm\/(pg|pg-pool|pg-protocol|pg-types|pgpass|pg-connection-string)@/.test(
+            relative,
+          )
+        ) {
           return true;
         }
         return false;
@@ -324,7 +326,9 @@ async function main() {
     const workspaceDetail = [];
     const workspaceRepaired = [];
     const rootPkg = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
-    const workspaceNames = Object.keys(rootPkg.dependencies ?? {}).filter((n) => n.startsWith('@openmaic/'));
+    const workspaceNames = Object.keys(rootPkg.dependencies ?? {}).filter((n) =>
+      n.startsWith('@openmaic/'),
+    );
     console.log(`[payload] workspace packages declared: ${workspaceNames.join(', ') || '(none)'}`);
     for (const dependency of workspaceNames) {
       const target = path.join(payload, 'node_modules', ...dependency.split('/'));
@@ -377,7 +381,7 @@ async function main() {
       workspaceCopied.push(dependency);
       workspaceDetail.push(
         `after copy ${dependency}: ${(await readdir(target)).join('|')}` +
-          (await exists(path.join(target, 'templates'))
+          ((await exists(path.join(target, 'templates')))
             ? ` | templates: ${(await readdir(path.join(target, 'templates'))).join(',')}`
             : ' | no templates'),
       );
@@ -474,7 +478,9 @@ async function main() {
     await mkdir(path.dirname(outFile), { recursive: true });
     const written = await zip(payload, outFile, (progress) => {
       if (progress.files % 5000 === 0) {
-        console.log(`[payload] packed ${progress.files} files, ${(progress.bytes / 1048576).toFixed(1)} MB`);
+        console.log(
+          `[payload] packed ${progress.files} files, ${(progress.bytes / 1048576).toFixed(1)} MB`,
+        );
       }
     });
     const compressedSize = await sizeOf(outFile);
@@ -692,17 +698,12 @@ async function replaceTurbopackExternalCopy(payload, packageName, shimFile) {
     // Resolved relative to the copy, so the depth of `.next/node_modules/<copy>/`
     // never has to be counted by hand.
     const shimPath = path.join(payload, 'mobile', shimFile);
-    const relativeShim = path
-      .relative(directory, shimPath)
-      .split(path.sep)
-      .join('/');
+    const relativeShim = path.relative(directory, shimPath).split(path.sep).join('/');
     await writeFile(
       path.join(directory, 'index.cjs'),
-      [
-        "'use strict';",
-        `module.exports = require(${JSON.stringify(relativeShim)});`,
-        '',
-      ].join('\n'),
+      ["'use strict';", `module.exports = require(${JSON.stringify(relativeShim)});`, ''].join(
+        '\n',
+      ),
     );
     console.log(`[payload] replaced external copy ${copy} -> ${relativeShim}`);
   }
@@ -746,10 +747,7 @@ async function satisfyExternalCopyDependencies(payload) {
       }
       await copyTree(source, target, {
         skip: (candidate) => {
-          const relative = path
-            .relative(source, candidate)
-            .split(path.sep)
-            .join('/');
+          const relative = path.relative(source, candidate).split(path.sep).join('/');
           // Native builds and source maps are dead weight on a phone.
           if (/(^|\/)@img\//.test(relative)) return true;
           return false;
@@ -908,7 +906,9 @@ async function assertPromptTemplates(payload) {
   const problems = [];
   for (const check of checks) {
     if (!(await exists(check.directory))) {
-      problems.push(`${check.label}: directory missing (${path.relative(payload, check.directory)})`);
+      problems.push(
+        `${check.label}: directory missing (${path.relative(payload, check.directory)})`,
+      );
       continue;
     }
     const entries = await readdir(check.directory);
@@ -916,7 +916,7 @@ async function assertPromptTemplates(payload) {
       if (!(await exists(path.join(check.directory, name, 'system.md')))) {
         // Say what is actually there: "missing" alone sent me looking at the
         // copy rules twice when the answer was the contents.
-        const inner = await exists(path.join(check.directory, name))
+        const inner = (await exists(path.join(check.directory, name)))
           ? `(present but empty: ${(await readdir(path.join(check.directory, name))).slice(0, 5).join(', ') || 'nothing'})`
           : '';
         problems.push(
@@ -954,9 +954,7 @@ async function assertPromptTemplates(payload) {
   const skillsDir = path.join(payload, 'skills');
   const skillSets = (await exists(skillsDir)) ? await readdir(skillsDir) : [];
   if (skillSets.length === 0) {
-    throw new Error(
-      'No skills in the payload.\nSettings would show an empty built-in skill list.',
-    );
+    throw new Error('No skills in the payload.\nSettings would show an empty built-in skill list.');
   }
   console.log(`[payload] skill sets: ${skillSets.length} found`);
 }

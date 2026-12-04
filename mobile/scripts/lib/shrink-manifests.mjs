@@ -191,7 +191,13 @@ async function findManifests(root) {
  */
 export async function shrinkPackageManifests(payloadDir) {
   const manifests = await findManifests(payloadDir);
-  const summary = { total: manifests.length, rewritten: 0, already: 0, unshrinkable: [], savedBytes: 0 };
+  const summary = {
+    total: manifests.length,
+    rewritten: 0,
+    already: 0,
+    unshrinkable: [],
+    savedBytes: 0,
+  };
 
   for (const file of manifests) {
     const info = await stat(file);
@@ -204,7 +210,9 @@ export async function shrinkPackageManifests(payloadDir) {
     try {
       manifest = JSON.parse(await readFile(file, 'utf8'));
     } catch (error) {
-      summary.unshrinkable.push(`${path.relative(payloadDir, file)} (unparseable: ${error.message})`);
+      summary.unshrinkable.push(
+        `${path.relative(payloadDir, file)} (unparseable: ${error.message})`,
+      );
       continue;
     }
     if (typeof manifest !== 'object' || manifest === null || Array.isArray(manifest)) {
@@ -214,7 +222,9 @@ export async function shrinkPackageManifests(payloadDir) {
 
     const text = shrink(manifest);
     if (text === null) {
-      summary.unshrinkable.push(`${path.relative(payloadDir, file)} (cannot fit ${MAX_PACKAGE_JSON_BYTES} bytes)`);
+      summary.unshrinkable.push(
+        `${path.relative(payloadDir, file)} (cannot fit ${MAX_PACKAGE_JSON_BYTES} bytes)`,
+      );
       continue;
     }
 

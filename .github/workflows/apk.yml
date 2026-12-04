@@ -114,8 +114,12 @@ jobs:
           fi
           export PATH="$CMDLINE:$PATH"
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager --install "platform-tools" "platforms;android-36" "platforms;android-37" \
-            "ndk;27.2.12479018" "cmake;3.22.1"
+          # Platforms ship per minor: `platforms;android-37` unpacks as
+          # android-37.0, while compileSdk asks for minor 2 and resolves
+          # android-37.2. Installing the wrong one fails at configure time with
+          # "Failed to find target with hash string 'android-37.2'".
+          sdkmanager --install "platform-tools" "platforms;android-36" "platforms;android-37.2" \
+            "build-tools;37.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
           # AGP 9 asks for the build-tools it was built against. Installing both
           # is deliberate: if the 37 one is not published yet the probe should
           # still get far enough to say so, rather than dying in this step.

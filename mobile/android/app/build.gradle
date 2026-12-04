@@ -48,7 +48,12 @@ android {
     // (edge-to-edge, permissions) and has nothing to do with whether the
     // toolchain upgrade builds.
     compileSdk {
-        version = release(37)
+        // The side-by-side packages are per minor (platforms;android-37.2), and
+        // miuix-ui's AAR metadata asks for exactly minor 2 — a bare release(37)
+        // resolves to the android-37.0 platform and then fails to find it.
+        version = release(37) {
+            minorApiLevel = 2
+        }
     }
     ndkVersion '27.2.12479018'
 

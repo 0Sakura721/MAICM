@@ -529,24 +529,30 @@ function PooledIframe({
 
   return (
     <div className="interactive-iframe-viewport" style={wrapStyle}>
-      <div style={scrollExtent}>
-        <iframe
-          ref={iframeRef}
-          srcDoc={observation.html}
-          onLoad={() => {
-            observationSession.current?.dispose();
-            observationSession.current =
-              iframeRef.current && observation.identity
-                ? createObservationSession(iframeRef.current, observation.identity)
-                : null;
-            markIframeReady(sceneId);
-          }}
-          src={entry.srcDoc ? undefined : entry.src}
-          style={iframeStyle}
-          title={`Interactive Scene ${sceneId}`}
-          sandbox="allow-scripts allow-forms allow-popups"
-        />
-      </div>
+      {/*
+        A sibling, not a wrapper. The scroll extent has to exist for a scaled
+        iframe (a transform contributes nothing to scrollable overflow), but
+        wrapping the iframe in it moves the frame's parent away from the slot:
+        the mobile classroom asserts that the frame's box matches the canvas
+        region, and a wrapper reports the scaled extent instead.
+      */}
+      <div aria-hidden="true" style={scrollExtent} />
+      <iframe
+        ref={iframeRef}
+        srcDoc={observation.html}
+        onLoad={() => {
+          observationSession.current?.dispose();
+          observationSession.current =
+            iframeRef.current && observation.identity
+              ? createObservationSession(iframeRef.current, observation.identity)
+              : null;
+          markIframeReady(sceneId);
+        }}
+        src={entry.srcDoc ? undefined : entry.src}
+        style={iframeStyle}
+        title={`Interactive Scene ${sceneId}`}
+        sandbox="allow-scripts allow-forms allow-popups"
+      />
       {shown && fit.showMoreCue && !playbackArmed ? (
         <InteractiveMoreBelowCue
           onClick={() =>

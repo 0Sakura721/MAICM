@@ -1,13 +1,6 @@
 'use client';
 
-import {
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-} from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   createInteractiveMediaSession,
   mediaDocumentId,
@@ -472,8 +465,7 @@ function PooledIframe({
   // to the content's own box: a scene larger than its slot is reachable by
   // scrolling, and clipping to the content would cut away the part the scroll
   // is for.
-  const visibleViewport =
-    viewport && clip ? trimToVisualViewport(clip, visualInset) : null;
+  const visibleViewport = viewport && clip ? trimToVisualViewport(clip, visualInset) : null;
   // Require a real measured box before showing — a null or zero-size rect means
   // the slot hasn't laid out yet; showing then would flash a 0x0 iframe pinned
   // at the viewport origin.

@@ -118,7 +118,12 @@ async function inflatePayload(source, destination) {
       const compressed = Buffer.allocUnsafe(compressedSize);
       let read = 0;
       while (read < compressedSize) {
-        const { bytesRead } = await handle.read(compressed, read, compressedSize - read, dataOffset + read);
+        const { bytesRead } = await handle.read(
+          compressed,
+          read,
+          compressedSize - read,
+          dataOffset + read,
+        );
         if (bytesRead === 0) break;
         read += bytesRead;
       }
@@ -130,7 +135,12 @@ async function inflatePayload(source, destination) {
       try {
         let written = 0;
         while (written < content.length) {
-          const { bytesWritten } = await out.write(content, written, content.length - written, written);
+          const { bytesWritten } = await out.write(
+            content,
+            written,
+            content.length - written,
+            written,
+          );
           written += bytesWritten;
         }
       } finally {
@@ -171,7 +181,9 @@ async function exercisePersistence() {
       headers: {
         // The server mints the anonymous owner cookie on the first response;
         // reusing it is what makes the second request the same owner.
-        ...(cookieJar.size > 0 ? { cookie: [...cookieJar].map(([k, v]) => `${k}=${v}`).join('; ') } : {}),
+        ...(cookieJar.size > 0
+          ? { cookie: [...cookieJar].map(([k, v]) => `${k}=${v}`).join('; ') }
+          : {}),
         ...(init.body ? { 'content-type': 'application/json' } : {}),
         ...init.headers,
       },
@@ -209,7 +221,9 @@ async function exercisePersistence() {
   if (!listed.ok) throw new Error(`stage list responded ${listed.status}`);
   const { stages } = await listed.json();
   if (!stages?.some((entry) => entry.id === stage.id)) {
-    throw new Error(`the created stage ${stage.id} is not in the library: ${JSON.stringify(stages)}`);
+    throw new Error(
+      `the created stage ${stage.id} is not in the library: ${JSON.stringify(stages)}`,
+    );
   }
   log('read back', stages.length, 'stage(s) 鈥?persistence round trip works');
 }
@@ -236,9 +250,7 @@ async function exercisePromptTemplates(payloadDir) {
   // prompts subpath, and pulling the package root would drag in the scene
   // generators and their dependencies -- provided by the Next bundle, absent
   // from a bare node process. This is the module that reads the templates.
-  const loaderUrl = pathToFileURL(
-    path.join(generationDir, 'dist', 'prompts', 'index.js'),
-  ).href;
+  const loaderUrl = pathToFileURL(path.join(generationDir, 'dist', 'prompts', 'index.js')).href;
 
   const probe = path.join(payloadDir, '.prompt-probe.mjs');
   await writeFile(

@@ -61,7 +61,13 @@ function sniff(buffer) {
       }
       const marker = bytes[offset + 1];
       // SOF0..SOF15, excluding the DHT/JPG/DAC markers that share the range.
-      if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      if (
+        marker >= 0xc0 &&
+        marker <= 0xcf &&
+        marker !== 0xc4 &&
+        marker !== 0xc8 &&
+        marker !== 0xcc
+      ) {
         return {
           format: 'jpeg',
           height: bytes.readUInt16BE(offset + 5),

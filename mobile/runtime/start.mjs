@@ -136,9 +136,7 @@ async function main() {
   // the whole process. Changing the switch takes effect on next launch, which
   // the settings screen says.
   try {
-    const settings = JSON.parse(
-      readFileSync(path.join(dataDir, 'mobile-settings.json'), 'utf8'),
-    );
+    const settings = JSON.parse(readFileSync(path.join(dataDir, 'mobile-settings.json'), 'utf8'));
     if (settings.allowLocalNetworks === true) {
       process.env.ALLOW_LOCAL_NETWORKS = 'true';
       log('allowLocalNetworks: enabled by device setting');
@@ -230,7 +228,13 @@ async function main() {
   // it resolves to the same `next/dist` entry either way.
   const nextModule = createRequire(import.meta.url)('next');
   const next = nextModule.default ?? nextModule;
-  const app = next({ dev: false, dir: projectDir, hostname: HOST, port: PORT, conf: required.config });
+  const app = next({
+    dev: false,
+    dir: projectDir,
+    hostname: HOST,
+    port: PORT,
+    conf: required.config,
+  });
   await app.prepare();
   const handle = app.getRequestHandler();
   status('正在监听端口…');

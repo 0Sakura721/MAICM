@@ -95,9 +95,7 @@ export function fitGenUiViewport(
     };
   }
   const baseScale =
-    slot.width < GENUI_NARROW_SLOT_WIDTH
-      ? Math.max(pureScale, GENUI_MIN_LEGIBLE_SCALE)
-      : pureScale;
+    slot.width < GENUI_NARROW_SLOT_WIDTH ? Math.max(pureScale, GENUI_MIN_LEGIBLE_SCALE) : pureScale;
   let scale = baseScale;
   let atFloor = false;
   if (content && content.width > 0 && content.height > 0) {

@@ -73,8 +73,7 @@ const headerSafeSecret = z
   .trim()
   .min(1)
   .refine((value) => !/[\u0100-\uFFFF]/.test(value), {
-    message:
-      'API key 含有中文或其他非 ASCII 字符。请重新复制密钥——复制时常会带上说明文字或标点。',
+    message: 'API key 含有中文或其他非 ASCII 字符。请重新复制密钥——复制时常会带上说明文字或标点。',
   });
 
 const bodySchema = z

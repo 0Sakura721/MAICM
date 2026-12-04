@@ -350,4 +350,11 @@ class Client extends PGliteClient {
   }
 }
 
-module.exports = { Pool, Client, openDatabase, closeDatabase, getDatabase, default: { Pool, Client } };
+module.exports = {
+  Pool,
+  Client,
+  openDatabase,
+  closeDatabase,
+  getDatabase,
+  default: { Pool, Client },
+};

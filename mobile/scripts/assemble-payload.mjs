@@ -774,7 +774,23 @@ async function satisfyExternalCopyDependencies(payload) {
     }
   };
 
+  // Turbopack writes a copy per package: `name-<hash>` at the top level, or
+  // `@scope/name-<hash>` one level down. Listing the directory alone only ever
+  // sees `@scope`, which has no package.json, so scoped externals silently got
+  // no dependencies at all — `@earendil-works/pi-agent-core` then failed on
+  // `@earendil-works/pi-ai/compat` only once it reached a device.
+  const copies = [];
   for (const entry of await readdir(externalsDir)) {
+    if (!entry.startsWith('@')) {
+      copies.push(entry);
+      continue;
+    }
+    for (const child of await readdir(path.join(externalsDir, entry))) {
+      copies.push(path.join(entry, child));
+    }
+  }
+
+  for (const entry of copies) {
     const manifestPath = path.join(externalsDir, entry, 'package.json');
     if (!(await exists(manifestPath))) continue;
     let manifest;

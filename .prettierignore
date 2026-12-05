@@ -22,6 +22,13 @@ out/
 *.min.js
 *.min.css
 
+# The built-in guide course: a course document exported from the app and
+# packaged verbatim as an Android asset. It is data, not source — the app reads
+# it with JSONObject and nothing formats or generates it here. Prettier would
+# reprint 36 KB of one-line JSON into 2 100 lines and grow the APK for no
+# reader's benefit, and a course re-export would undo the formatting anyway.
+mobile/android/app/src/main/assets/guide-course.json
+
 # Markdown & YAML
 *.md
 *.yml

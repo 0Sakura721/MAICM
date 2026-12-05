@@ -154,4 +154,45 @@ class CourseProgressTest {
         val progress = CourseProgress(visited = 9, sceneCount = 4, quizEarned = 0, quizTotal = 0)
         assertEquals(1f, progress.fraction, 0.0001f)
     }
+
+    @Test
+    fun `clearing a course finds the visited key and every quiz key`() {
+        // The bug this pins: the visited key is `visited:<id>` with no trailing
+        // separator, so a prefix match on `"visited:<id>:"` matched nothing and
+        // "clear progress" left the progress line untouched.
+        val restored = setOf(
+            visitedKey("stage-1"),
+            quizEarnedKey("stage-1", "scene-a"),
+            quizTotalKey("stage-1", "scene-a"),
+        )
+        val found = keysForCourse("stage-1", restored).toSet()
+        assertEquals(restored, found)
+    }
+
+    @Test
+    fun `clearing one course leaves another course alone`() {
+        val keys = setOf(
+            visitedKey("stage-1"),
+            quizEarnedKey("stage-1", "s"),
+            visitedKey("stage-2"),
+            quizTotalKey("stage-2", "s"),
+            // A course id that merely starts with another's: prefix matching
+            // without a separator would sweep this one up too.
+            visitedKey("stage-10"),
+        )
+        val found = keysForCourse("stage-1", keys).toSet()
+        assertEquals(
+            setOf(visitedKey("stage-1"), quizEarnedKey("stage-1", "s")),
+            found,
+        )
+    }
+
+    @Test
+    fun `key shapes are the ones the writer uses`() {
+        // Pinned literally: `clear` and the writers share these, and a silent
+        // change to either would break the other without a compile error.
+        assertEquals("visited:stage-1", visitedKey("stage-1"))
+        assertEquals("quiz:stage-1:scene-a:earned", quizEarnedKey("stage-1", "scene-a"))
+        assertEquals("quiz:stage-1:scene-a:total", quizTotalKey("stage-1", "scene-a"))
+    }
 }

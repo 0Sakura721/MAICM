@@ -66,16 +66,26 @@ internal class LearningProgress(context: Context) {
     }
 
     /** Forget one course's progress (offered from the report screen). */
+    /**
+     * Forget one course's progress.
+     *
+     * The visited key is `visited:<courseId>` with no trailing separator, and
+     * the quiz keys are `quiz:<courseId>:<sceneId>:<field>`. Matching
+     * `"visited:$courseId:"` — with a colon — never hit the first one, so the
+     * visited set survived "clear" and the progress line kept its old value.
+     * [keysForCourse] is the single place that decides this, and it is tested.
+     */
     fun clear(courseId: String) {
-        val keys = prefs.all.keys.filter { it.startsWith("visited:$courseId:") || it.startsWith("quiz:$courseId:") }
         val editor = prefs.edit()
-        keys.forEach { editor.remove(it) }
+        keysForCourse(courseId, prefs.all.keys).forEach { editor.remove(it) }
         editor.apply()
     }
 
-    private fun keyVisited(courseId: String) = "visited:$courseId"
-    private fun keyQuizEarned(courseId: String, sceneId: String) = "quiz:$courseId:$sceneId:earned"
-    private fun keyQuizTotal(courseId: String, sceneId: String) = "quiz:$courseId:$sceneId:total"
+    // Delegates to the shared definitions in this file: two spellings of the
+    // same key is how `clear` and the writers drifted apart the first time.
+    private fun keyVisited(courseId: String) = visitedKey(courseId)
+    private fun keyQuizEarned(courseId: String, sceneId: String) = quizEarnedKey(courseId, sceneId)
+    private fun keyQuizTotal(courseId: String, sceneId: String) = quizTotalKey(courseId, sceneId)
 }
 
 /**
@@ -145,4 +155,32 @@ internal fun computeProgress(
         quizEarned = earned,
         quizTotal = total,
     )
+}
+
+/** The preference key holding a course's visited-scene set. */
+internal fun visitedKey(courseId: String): String = "visited:$courseId"
+
+/** The preference key holding one scene's best earned points. */
+internal fun quizEarnedKey(courseId: String, sceneId: String): String =
+    "quiz:$courseId:$sceneId:earned"
+
+/** The preference key holding one scene's best available points. */
+internal fun quizTotalKey(courseId: String, sceneId: String): String =
+    "quiz:$courseId:$sceneId:total"
+
+/**
+ * Which stored keys belong to one course.
+ *
+ * Split out from [LearningProgress.clear] so it can be tested without
+ * `SharedPreferences` — and it needs a test, because the shape of these keys is
+ * exactly where the first version was wrong: the visited key has no trailing
+ * separator (`visited:<id>`), so a prefix match on `"visited:<id>:"` silently
+ * matched nothing and "clear progress" left the progress line untouched.
+ *
+ * Two shapes, two rules: an exact key, and a prefix *with* its separator.
+ */
+internal fun keysForCourse(courseId: String, allKeys: Set<String>): List<String> {
+    val visited = visitedKey(courseId)
+    val quizPrefix = "quiz:$courseId:"
+    return allKeys.filter { it == visited || it.startsWith(quizPrefix) }
 }

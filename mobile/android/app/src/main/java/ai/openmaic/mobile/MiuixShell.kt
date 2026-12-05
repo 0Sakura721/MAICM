@@ -289,6 +289,12 @@ class MiuixShellHost(context: Context) {
         scenes = rows
         scenesError = null
         scenesLoaded = true
+        // The scene list is what progress is measured against, so this is the
+        // first moment the numbers mean anything: before it, `scenes` is empty
+        // and the course page would draw "0 / 0" until the user happened to open
+        // a scene. The report and the progress line would both be invisible on
+        // a first visit — which is exactly the visit a demo makes.
+        openCourseId?.let { refreshProgress(it) }
     }
 
     /** Show or hide the shell without tearing down its composition. */
@@ -299,12 +305,27 @@ class MiuixShellHost(context: Context) {
     /** Whether the back key should close the course page instead of the app. */
     fun isInCourse(): Boolean = openCourseId != null
 
+    /**
+     * Whether the learning report is on screen.
+     *
+     * The activity needs this for the back key. The report is drawn *over* the
+     * course page, so `isInCourse()` is still true underneath it: without this
+     * check, back on the report would close the whole course and leave the user
+     * on the library, having asked only to leave one page. It is the
+     * last-rendered surface, so it is the first one back has to unwind.
+     */
+    fun isShowingReport(): Boolean = showReport
+
     /** The open course's name, which the player's top bar repeats. */
     fun currentCourseTitle(): String = openCourseTitle
 
     /** Back from a course page to the library. */
     fun closeCourse() {
         playingIndex = null
+        // The report belongs to the course being closed. Leaving this set would
+        // make the next course open straight onto the previous course's report —
+        // with its title and its scene list — before the new document arrives.
+        showReport = false
         openCourseId = null
         openCourseTitle = ""
         scenes = emptyList()
@@ -333,6 +354,15 @@ class MiuixShellHost(context: Context) {
         scenes = emptyList()
         scenesLoaded = false
         scenesError = null
+        // Clear the previous course's report before the new document arrives,
+        // for the same reason `closeCourse` does: otherwise a report left open on
+        // course A is drawn over course B's page until B's scenes land.
+        showReport = false
+        // And zero the numbers, so the progress line reads "0 / n" once the
+        // scenes arrive rather than showing A's totals against B's title.
+        courseProgress = CourseProgress(0, 0, 0, 0)
+        visitedSceneIds = emptySet()
+        quizScores = emptyMap()
         onRequestCourse?.onCourse(courseId)
     }
 
@@ -350,6 +380,10 @@ class MiuixShellHost(context: Context) {
         scenes = course.scenes
         scenesLoaded = true
         scenesError = null
+        // Same reason as the server path: the rows are already here, so the
+        // progress line and the report can be right on the first paint. The
+        // tour is the screen a judge opens first.
+        refreshProgress(BUILT_IN_COURSE_ID)
     }
 
     private fun openScene(sceneId: String) {
@@ -412,7 +446,8 @@ class MiuixShellHost(context: Context) {
         showReport = true
     }
 
-    private fun closeReport() {
+    /** Leave the report, keeping the course page underneath (the back key). */
+    fun closeReport() {
         showReport = false
     }
 

@@ -1522,6 +1522,15 @@ public class MainActivity extends ComponentActivity {
             exitPlayer();
             return;
         }
+        // The report is drawn over the course page and `isInCourse()` stays true
+        // underneath it, so it has to be checked before the course: otherwise
+        // back on a report closes the entire course and lands on the library,
+        // when the user asked to leave one page.
+        if (shell != null && shell.isShowingReport()
+                && shell.getView().getVisibility() == View.VISIBLE) {
+            shell.closeReport();
+            return;
+        }
         // A natively drawn slide owns the layer below that: back leaves the
         // player and returns to the course page, exactly as it does in the web
         // player, so the two surfaces behave the same under the same gesture.

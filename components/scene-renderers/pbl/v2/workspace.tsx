@@ -443,7 +443,12 @@ function WorkspaceTopBar({
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-violet-200/25 bg-violet-100/[0.08] shadow-[0_0_24px_rgba(157,140,255,0.18)]">
           <Image
             src="/openmaic-mark.png"
-            alt="OpenMAIC"
+            // The alt text is what a screen reader announces and what shows if
+            // the image fails to load — user-visible, like the locale strings.
+            // The file name keeps its upstream spelling on purpose: it is a
+            // `public/` path referenced from icons and the manifest, and
+            // renaming it is a separate change with its own cache-busting cost.
+            alt="MAICM"
             width={28}
             height={28}
             className="h-6 w-6"

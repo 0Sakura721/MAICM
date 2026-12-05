@@ -190,6 +190,16 @@ class MiuixShellHost(context: Context) {
     /** Invoked when a scene is tapped. Set by the activity. */
     var onOpenScene: SceneListener? = null
 
+    /**
+     * Invoked with a short message worth showing the user, e.g. "已清除".
+     *
+     * Set by the activity, which owns the `Toast`. Clearing progress is the case
+     * that needs it: the report simply goes to zero, and without a word the user
+     * cannot tell whether the tap did anything or whether the numbers were
+     * already zero.
+     */
+    var onNotify: ((String) -> Unit)? = null
+
     val view: ComposeView = ComposeView(context).apply {
         setContent {
             // `progressRevision` is read so that a write to the record from a
@@ -456,8 +466,13 @@ class MiuixShellHost(context: Context) {
 
     private fun clearProgress() {
         val courseId = openCourseId ?: return
+        // Report the outcome either way: the report's numbers are about to go to
+        // zero, and "0 / 0 个场景" is indistinguishable from a tap that did
+        // nothing.
+        val hadAny = visitedSceneIds.isNotEmpty() || quizScores.isNotEmpty()
         progress.clear(courseId)
         refreshProgress(courseId)
+        onNotify?.invoke(if (hadAny) "已清除这门课的学习记录" else "这门课还没有学习记录")
     }
 }
 

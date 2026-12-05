@@ -208,6 +208,19 @@ public class MainActivity extends ComponentActivity {
         // WebView, so it only gets asked "fetch this course" / "play this scene".
         shell.setOnRequestCourse(this::requestCourseDetail);
         shell.setOnOpenScene(this::openScene);
+        // The shell has no `Toast`; it asks the activity, which does. Used for
+        // outcomes the screen itself cannot show — clearing progress turns the
+        // report's numbers to zero, and zero looks the same as "nothing
+        // happened".
+        //
+        // An explicit lambda rather than `this::toast`: `toast` returns void and
+        // Kotlin's `(String) -> Unit` is `Function1<String, Unit>` on the Java
+        // side, so the method reference does not type-check.
+        shell.setOnNotify(
+                message -> {
+                    toast(message);
+                    return kotlin.Unit.INSTANCE;
+                });
         // Hidden until the first paint: the splash owns the screen while the
         // runtime unpacks, and two loading screens would just compete.
         shell.setVisible(false);

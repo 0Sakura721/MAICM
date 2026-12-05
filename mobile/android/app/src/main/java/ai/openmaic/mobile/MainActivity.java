@@ -199,7 +199,10 @@ public class MainActivity extends ComponentActivity {
         // context, the scroll position and any in-flight conversation included.
         shell = new MiuixShellHost(this);
         shell.setOnOpenWeb(this::showWeb);
-        shell.setOnOpenCourse(this::openCourse);
+        // The shell owns navigation; the activity owns the network and the
+        // WebView, so it only gets asked "fetch this course" / "play this scene".
+        shell.setOnRequestCourse(this::requestCourseDetail);
+        shell.setOnOpenScene(this::openScene);
         // Hidden until the first paint: the splash owns the screen while the
         // runtime unpacks, and two loading screens would just compete.
         shell.setVisible(false);
@@ -761,6 +764,14 @@ public class MainActivity extends ComponentActivity {
                 if (shell != null) shell.onCoursesJson(json);
             });
         }
+
+        @JavascriptInterface
+        public void onCourseDetail(String json) {
+            if (json == null) return;
+            runOnUiThread(() -> {
+                if (shell != null) shell.onCourseDetailJson(json);
+            });
+        }
     }
 
     /**
@@ -787,15 +798,42 @@ public class MainActivity extends ComponentActivity {
     }
 
     /**
-     * Open one course in the web surface.
+     * Fetch one course's document for the shell's scene list.
      *
-     * A same-origin navigation from the library page the WebView already holds,
-     * so the runtime, the owner cookie and the session all stay.
+     * Same reason as [requestCourses]: the page makes the request because the
+     * owner cookie is HttpOnly. The document includes every scene's content, but
+     * the Kotlin side reads only id / title / order / type.
      */
-    private void openCourse(String courseId) {
+    private void requestCourseDetail(String courseId) {
+        if (webView == null || courseId == null || courseId.isEmpty()) return;
+        // JSONObject.quote, not string concatenation: the id comes from the page,
+        // and this string is evaluated as JavaScript.
+        webView.evaluateJavascript(
+                "(function(){"
+                        + "fetch('/api/stages/'+" + JSONObject.quote(courseId) + ",{credentials:'same-origin'})"
+                        + ".then(function(r){return r.ok?r.json():null})"
+                        + ".then(function(d){openmaicNative.onCourseDetail(d?JSON.stringify(d):'')})"
+                        + ".catch(function(){openmaicNative.onCourseDetail('')});"
+                        + "return 'asked';"
+                        + "})()",
+                null);
+    }
+
+    /**
+     * Play one scene in the web surface.
+     *
+     * `?scene=<id>` is the web app's own deep link (lib/classroom/scene-deep-link.ts),
+     * the same mechanism exported decks use — so opening a scene needs no new
+     * endpoint on the server.
+     */
+    private void openScene(String courseId, String sceneId) {
         if (webView == null || courseId == null || courseId.isEmpty()) return;
         showWeb();
-        webView.loadUrl(START_URL + "classroom/" + Uri.encode(courseId));
+        String url = START_URL + "classroom/" + Uri.encode(courseId);
+        if (sceneId != null && !sceneId.isEmpty()) {
+            url += "?scene=" + Uri.encode(sceneId);
+        }
+        webView.loadUrl(url);
     }
 
     private void setStatus(String text) {
@@ -1454,8 +1492,16 @@ public class MainActivity extends ComponentActivity {
 
     @Override
     public void onBackPressed() {
+        // Inside the shell, back unwinds the shell's own stack first: a course
+        // page returns to the library. Without this, back on a course page
+        // would leave the app.
+        if (shell != null && shell.isInCourse()
+                && shell.getView().getVisibility() == View.VISIBLE) {
+            shell.closeCourse();
+            return;
+        }
         // In the web surface, back first unwinds the page's own history. Once
-        // there is nowhere left to go it lands on the native home rather than
+        // there is nowhere left to go it lands on the native shell rather than
         // leaving the app — before this, a user who entered the web had no way
         // back to the shell at all.
         if (webView != null && webView.getVisibility() == View.VISIBLE) {

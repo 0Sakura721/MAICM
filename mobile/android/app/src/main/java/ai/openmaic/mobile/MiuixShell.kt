@@ -55,23 +55,32 @@ data class CourseRow(
     val meta: String,
 )
 
-/** Java-friendly callback: the activity opens the course in the WebView. */
+/** One scene inside a course, from `GET /api/stages/{id}`. */
+data class SceneRow(
+    val id: String,
+    val title: String,
+    val index: Int,
+    val kind: String,
+)
+
+/** Java-friendly callbacks; the activity owns the network and the WebView. */
 fun interface CourseListener {
     fun onCourse(courseId: String)
 }
 
+fun interface SceneListener {
+    fun onScene(courseId: String, sceneId: String)
+}
+
 /**
- * The native shell home, drawn with Miuix.
+ * The native shell: the course library and a course's scene list, drawn with
+ * Miuix using the web app's own tokens.
  *
  * It sits *above* the WebView in the same activity (see [MainActivity]), and
- * switching to the web is only a visibility change: the WebView keeps its
- * process, its JavaScript context and its scroll position, so a course picks up
- * exactly where it was.
- *
- * What lives here is the *library*: the course list, the runtime's state, and
- * the way in. Generation, the canvas and playback stay in the web app — the
- * same split dsh-Go makes: the shell is fast and native, the workspace is the
- * full editor.
+ * both navigation levels are native. The WebView is only brought forward for a
+ * single scene — the one thing that cannot be drawn natively, because scene
+ * content is GenUI / iframe / whiteboard HTML rendered by the web app's own
+ * components.
  */
 class MiuixShellHost(context: Context) {
 
@@ -83,21 +92,38 @@ class MiuixShellHost(context: Context) {
     /** Distinguishes "no courses yet" from "not asked yet". */
     private var coursesLoaded by mutableStateOf(false)
 
+    // Course detail level. Null means the library is on screen.
+    private var openCourseId by mutableStateOf<String?>(null)
+    private var openCourseTitle by mutableStateOf("")
+    private var scenes by mutableStateOf<List<SceneRow>>(emptyList())
+    private var scenesLoaded by mutableStateOf(false)
+    private var scenesError by mutableStateOf<String?>(null)
+
     /** Invoked when the user asks for the web surface. Set by the activity. */
     var onOpenWeb: Runnable? = null
 
-    /** Invoked when a course card is tapped. Set by the activity. */
-    var onOpenCourse: CourseListener? = null
+    /** Invoked to fetch one course's document. Set by the activity. */
+    var onRequestCourse: CourseListener? = null
+
+    /** Invoked when a scene is tapped. Set by the activity. */
+    var onOpenScene: SceneListener? = null
 
     val view: ComposeView = ComposeView(context).apply {
         setContent {
-            MiuixHome(
+            ShellContent(
                 status = statusText,
                 ready = ready,
                 courses = courses,
                 coursesLoaded = coursesLoaded,
+                openCourseId = openCourseId,
+                openCourseTitle = openCourseTitle,
+                scenes = scenes,
+                scenesLoaded = scenesLoaded,
+                scenesError = scenesError,
                 onOpenWeb = { onOpenWeb?.run() },
-                onOpenCourse = { id -> onOpenCourse?.onCourse(id) },
+                onOpenCourse = ::openCourse,
+                onOpenScene = { sceneId -> openScene(sceneId) },
+                onBack = ::closeCourse,
             )
         }
     }
@@ -125,9 +151,58 @@ class MiuixShellHost(context: Context) {
         coursesLoaded = true
     }
 
+    /** Receive `GET /api/stages/{id}` verbatim; it carries the scene list. */
+    fun onCourseDetailJson(json: String) {
+        // A late reply for a page the user already left.
+        if (openCourseId == null) return
+        if (json.isEmpty()) {
+            scenesError = "读取课程失败"
+            scenesLoaded = true
+            return
+        }
+        val (name, rows) = parseCourseDetail(json)
+        if (name.isNotEmpty()) openCourseTitle = name
+        scenes = rows
+        scenesError = null
+        scenesLoaded = true
+    }
+
     /** Show or hide the shell without tearing down its composition. */
     fun setVisible(visible: Boolean) {
         view.visibility = if (visible) View.VISIBLE else View.GONE
+    }
+
+    /** Whether the back key should close the course page instead of the app. */
+    fun isInCourse(): Boolean = openCourseId != null
+
+    /** Back from a course page to the library. */
+    fun closeCourse() {
+        openCourseId = null
+        openCourseTitle = ""
+        scenes = emptyList()
+        scenesLoaded = false
+        scenesError = null
+    }
+
+    /**
+     * Open a course page immediately, then ask the activity for its document.
+     *
+     * The local switch happens before the request so the tap feels instant; the
+     * scene list fills in when the reply arrives.
+     */
+    private fun openCourse(courseId: String) {
+        val title = courses.firstOrNull { it.id == courseId }?.title ?: "课程"
+        openCourseId = courseId
+        openCourseTitle = title
+        scenes = emptyList()
+        scenesLoaded = false
+        scenesError = null
+        onRequestCourse?.onCourse(courseId)
+    }
+
+    private fun openScene(sceneId: String) {
+        val courseId = openCourseId ?: return
+        onOpenScene?.onScene(courseId, sceneId)
     }
 }
 
@@ -148,10 +223,10 @@ private fun parseCourses(json: String): List<CourseRow> = try {
             val stage = stages.optJSONObject(index) ?: return@mapNotNull null
             val id = stage.optString("id")
             if (id.isEmpty()) return@mapNotNull null
-            val scenes = stage.optInt("sceneCount", 0)
+            val sceneCount = stage.optInt("sceneCount", 0)
             val updatedAt = stage.optLong("updatedAt", 0L)
             val parts = buildList {
-                if (scenes > 0) add("$scenes 个场景")
+                if (sceneCount > 0) add("$sceneCount 个场景")
                 if (updatedAt > 0) {
                     add(
                         DateUtils.getRelativeTimeSpanString(
@@ -171,6 +246,37 @@ private fun parseCourses(json: String): List<CourseRow> = try {
     }
 } catch (_: Exception) {
     emptyList()
+}
+
+/**
+ * `GET /api/stages/{id}` → (course name, scenes ordered by `order`).
+ *
+ * The route returns the whole document, but the shell needs only the skeleton:
+ * a scene's `content` can be megabytes of slide HTML and is never read here.
+ */
+private fun parseCourseDetail(json: String): Pair<String, List<SceneRow>> = try {
+    val root = JSONObject(json)
+    val stage = root.optJSONObject("stage")
+    val name = stage?.optString("name").orEmpty()
+    val array = root.optJSONArray("scenes")
+    val rows = if (array == null) {
+        emptyList()
+    } else {
+        (0 until array.length()).mapNotNull { index ->
+            val scene = array.optJSONObject(index) ?: return@mapNotNull null
+            val id = scene.optString("id")
+            if (id.isEmpty()) return@mapNotNull null
+            SceneRow(
+                id = id,
+                title = scene.optString("title").ifEmpty { "未命名场景" },
+                index = scene.optInt("order", index + 1),
+                kind = scene.optString("type"),
+            )
+        }.sortedBy { it.index }
+    }
+    name to rows
+} catch (_: Exception) {
+    "" to emptyList()
 }
 
 /**
@@ -232,7 +338,48 @@ private fun MaicmCard(
 }
 
 @Composable
-private fun MiuixHome(
+private fun ShellContent(
+    status: String,
+    ready: Boolean,
+    courses: List<CourseRow>,
+    coursesLoaded: Boolean,
+    openCourseId: String?,
+    openCourseTitle: String,
+    scenes: List<SceneRow>,
+    scenesLoaded: Boolean,
+    scenesError: String?,
+    onOpenWeb: () -> Unit,
+    onOpenCourse: (String) -> Unit,
+    onOpenScene: (String) -> Unit,
+    onBack: () -> Unit,
+) {
+    val colors = maicmColors()
+    MiuixTheme(colors = colors) {
+        if (openCourseId == null) {
+            HomeScaffold(
+                status = status,
+                ready = ready,
+                courses = courses,
+                coursesLoaded = coursesLoaded,
+                onOpenWeb = onOpenWeb,
+                onOpenCourse = onOpenCourse,
+            )
+        } else {
+            CourseScaffold(
+                title = openCourseTitle,
+                scenes = scenes,
+                scenesLoaded = scenesLoaded,
+                scenesError = scenesError,
+                onOpenScene = onOpenScene,
+                onBack = onBack,
+                onOpenWeb = onOpenWeb,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeScaffold(
     status: String,
     ready: Boolean,
     courses: List<CourseRow>,
@@ -240,95 +387,203 @@ private fun MiuixHome(
     onOpenWeb: () -> Unit,
     onOpenCourse: (String) -> Unit,
 ) {
-    val colors = maicmColors()
+    val colors = MiuixTheme.colorScheme
+    Scaffold(
+        topBar = { TopBar("MAICM", onOpenWeb = onOpenWeb) },
+        containerColor = colors.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier
+                .padding(padding)
+                .fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item { StatusCard(status = status, ready = ready) }
 
-    MiuixTheme(colors = colors) {
-        Scaffold(
-            topBar = {
-                SmallTopAppBar(
-                    title = "MAICM",
-                    color = Color.White,
-                    titleColor = colors.onBackground,
-                    actions = {
-                        // A text action rather than a Button: Miuix buttons have
-                        // a 48dp minimum height and would set the app bar's
-                        // height, not sit inside it.
-                        Text(
-                            text = "网页版",
-                            style = MiuixTheme.textStyles.button,
-                            color = colors.primary,
-                            modifier = Modifier
-                                .clickable(onClick = onOpenWeb)
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                        )
-                    },
+            item {
+                Text(
+                    text = "我的课程",
+                    style = MiuixTheme.textStyles.headline2,
+                    color = colors.onBackground,
+                    modifier = Modifier.padding(start = 4.dp, top = 4.dp),
                 )
-            },
-            containerColor = colors.background,
-            // The activity already pads its root for the display cutout; letting
-            // Scaffold add system-bar insets as well would double the gap.
-            contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        ) { padding ->
-            LazyColumn(
-                modifier = Modifier
-                    .padding(padding)
-                    .fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                item { StatusCard(status = status, ready = ready) }
+            }
 
+            if (courses.isEmpty()) {
                 item {
-                    Text(
-                        text = "我的课程",
-                        style = MiuixTheme.textStyles.headline2,
-                        color = colors.onBackground,
-                        modifier = Modifier.padding(start = 4.dp, top = 4.dp),
-                    )
-                }
-
-                if (courses.isEmpty()) {
-                    item {
-                        MaicmCard {
+                    MaicmCard {
+                        Text(
+                            text = if (coursesLoaded) "还没有课程" else "正在读取课程…",
+                            style = MiuixTheme.textStyles.headline1,
+                            color = colors.onSurface,
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "课程在网页版里生成；生成后会自动出现在这里。",
+                            style = MiuixTheme.textStyles.body1,
+                            color = colors.onSurfaceVariantSummary,
+                        )
+                        if (coursesLoaded) {
+                            Spacer(modifier = Modifier.height(10.dp))
                             Text(
-                                text = if (coursesLoaded) "还没有课程" else "正在读取课程…",
-                                style = MiuixTheme.textStyles.headline1,
-                                color = colors.onSurface,
+                                text = "去生成第一堂课 ›",
+                                style = MiuixTheme.textStyles.button,
+                                color = colors.primary,
+                                modifier = Modifier.clickable(onClick = onOpenWeb),
                             )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "课程在网页版里生成；生成后会自动出现在这里。",
-                                style = MiuixTheme.textStyles.body1,
-                                color = colors.onSurfaceVariantSummary,
-                            )
-                            if (coursesLoaded) {
-                                Spacer(modifier = Modifier.height(10.dp))
-                                Text(
-                                    text = "去生成第一堂课 ›",
-                                    style = MiuixTheme.textStyles.button,
-                                    color = colors.primary,
-                                    modifier = Modifier.clickable(onClick = onOpenWeb),
-                                )
-                            }
                         }
                     }
-                } else {
-                    items(courses, key = { it.id }) { course ->
-                        CourseCard(course = course, onClick = { onOpenCourse(course.id) })
-                    }
                 }
+            } else {
+                items(courses, key = { it.id }) { course ->
+                    CourseCard(course = course, onClick = { onOpenCourse(course.id) })
+                }
+            }
 
-                item {
-                    Text(
-                        text = "列表来自本地服务，与网页版是同一份数据。生成与编辑在网页版中完成。",
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = colors.onBackgroundVariant,
-                        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
-                    )
-                }
+            item {
+                Text(
+                    text = "列表来自本地服务，与网页版是同一份数据。",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = colors.onBackgroundVariant,
+                    modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+                )
             }
         }
     }
+}
+
+@Composable
+private fun CourseScaffold(
+    title: String,
+    scenes: List<SceneRow>,
+    scenesLoaded: Boolean,
+    scenesError: String?,
+    onOpenScene: (String) -> Unit,
+    onBack: () -> Unit,
+    onOpenWeb: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    Scaffold(
+        topBar = {
+            SmallTopAppBar(
+                title = title,
+                color = Color.White,
+                titleColor = colors.onBackground,
+                navigationIcon = {
+                    Text(
+                        text = "‹",
+                        style = MiuixTheme.textStyles.title1,
+                        color = colors.onBackground,
+                        modifier = Modifier
+                            .clickable(onClick = onBack)
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                    )
+                },
+                actions = {
+                    Text(
+                        text = "网页版",
+                        style = MiuixTheme.textStyles.button,
+                        color = colors.primary,
+                        modifier = Modifier
+                            .clickable(onClick = onOpenWeb)
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                },
+            )
+        },
+        containerColor = colors.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier
+                .padding(padding)
+                .fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            when {
+                scenesError != null -> item {
+                    MaicmCard {
+                        Text(
+                            text = scenesError,
+                            style = MiuixTheme.textStyles.headline1,
+                            color = colors.onSurface,
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "可以点右上角「网页版」直接打开这节课。",
+                            style = MiuixTheme.textStyles.body1,
+                            color = colors.onSurfaceVariantSummary,
+                        )
+                    }
+                }
+
+                !scenesLoaded -> item {
+                    MaicmCard {
+                        Text(
+                            text = "正在读取场景…",
+                            style = MiuixTheme.textStyles.body1,
+                            color = colors.onSurfaceVariantSummary,
+                        )
+                    }
+                }
+
+                scenes.isEmpty() -> item {
+                    MaicmCard {
+                        Text(
+                            text = "这节课还没有场景",
+                            style = MiuixTheme.textStyles.headline1,
+                            color = colors.onSurface,
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "去网页版继续生成 ›",
+                            style = MiuixTheme.textStyles.body1,
+                            color = colors.primary,
+                            modifier = Modifier.clickable(onClick = onOpenWeb),
+                        )
+                    }
+                }
+
+                else -> items(scenes, key = { it.id }) { scene ->
+                    SceneCard(scene = scene, onClick = { onOpenScene(scene.id) })
+                }
+            }
+
+            item {
+                Text(
+                    text = "点场景进入播放；画面由网页版渲染，其余都在本机完成。",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = colors.onBackgroundVariant,
+                    modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TopBar(title: String, onOpenWeb: () -> Unit) {
+    val colors = MiuixTheme.colorScheme
+    SmallTopAppBar(
+        title = title,
+        color = Color.White,
+        titleColor = colors.onBackground,
+        actions = {
+            // A text action rather than a Button: Miuix buttons have a 48dp
+            // minimum height and would set the app bar's height, not sit inside.
+            Text(
+                text = "网页版",
+                style = MiuixTheme.textStyles.button,
+                color = colors.primary,
+                modifier = Modifier
+                    .clickable(onClick = onOpenWeb)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        },
+    )
 }
 
 @Composable
@@ -377,5 +632,44 @@ private fun CourseCard(course: CourseRow, onClick: () -> Unit) {
             style = MiuixTheme.textStyles.footnote1,
             color = colors.onSurfaceVariantSummary,
         )
+    }
+}
+
+/** The scene's type, reduced to the word the web app uses for it. */
+private fun sceneKindLabel(kind: String): String = when (kind) {
+    "slide" -> "幻灯片"
+    "quiz" -> "测验"
+    "interactive" -> "互动"
+    "pbl" -> "项目"
+    else -> "场景"
+}
+
+@Composable
+private fun SceneCard(scene: SceneRow, onClick: () -> Unit) {
+    val colors = MiuixTheme.colorScheme
+    MaicmCard(onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = scene.index.toString().padStart(2, '0'),
+                style = MiuixTheme.textStyles.footnote1,
+                color = colors.primary,
+                modifier = Modifier.width(28.dp),
+            )
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = scene.title,
+                    style = MiuixTheme.textStyles.headline1,
+                    color = colors.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = sceneKindLabel(scene.kind),
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = colors.onSurfaceVariantSummary,
+                )
+            }
+        }
     }
 }

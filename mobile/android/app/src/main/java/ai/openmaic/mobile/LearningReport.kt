@@ -20,6 +20,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -94,14 +98,7 @@ internal fun LearningReportScreen(
             SceneBreakdown(scenes, progress, visitedSceneIds, quizScores)
             WhatThisMeans(progress)
             Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "清除这门课的学习记录",
-                style = MiuixTheme.textStyles.footnote1,
-                color = Color(0xFFDC2626),
-                modifier = Modifier
-                    .clickable(onClick = onClear)
-                    .padding(vertical = 12.dp),
-            )
+            ClearProgressAction(hasProgress = progress.visited > 0 || progress.quizTotal > 0, onClear = onClear)
             Spacer(modifier = Modifier.height(24.dp))
         }
     }
@@ -349,6 +346,70 @@ private fun WhatThisMeans(progress: CourseProgress) {
             color = colors.onSurfaceVariantSummary,
             textAlign = TextAlign.Start,
         )
+    }
+}
+
+/**
+ * "Clear this course's record", behind a second tap.
+ *
+ * The action is destructive and irreversible — there is no undo, and the record
+ * it removes is the only thing the report is made of. A single red line of text
+ * that fires on the first tap is one accidental touch away from losing a
+ * learner's progress, so the first tap only asks.
+ *
+ * When there is nothing to clear the action is not offered at all: a button that
+ * says "clear" over a record that is already empty is a puzzle, not a feature.
+ */
+@Composable
+private fun ClearProgressAction(hasProgress: Boolean, onClear: () -> Unit) {
+    if (!hasProgress) return
+    val colors = MiuixTheme.colorScheme
+    // Survives recomposition of the card around it, resets when the report is
+    // left — `remember` at this position is per-screen, which is what "the user
+    // is still answering the same question" means.
+    var confirming by remember { mutableStateOf(false) }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        if (!confirming) {
+            Text(
+                text = "清除这门课的学习记录",
+                style = MiuixTheme.textStyles.footnote1,
+                color = Color(0xFFDC2626),
+                modifier = Modifier
+                    .clickable { confirming = true }
+                    .padding(vertical = 12.dp),
+            )
+        } else {
+            Text(
+                text = "清除后无法恢复。这门课看过哪些场景、每道测验的成绩都会删掉。",
+                style = MiuixTheme.textStyles.footnote2,
+                color = colors.onSurfaceVariantSummary,
+                modifier = Modifier.padding(top = 12.dp),
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "取消",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = colors.primary,
+                    modifier = Modifier
+                        .clickable { confirming = false }
+                        .padding(vertical = 10.dp, horizontal = 4.dp),
+                )
+                Spacer(modifier = Modifier.width(20.dp))
+                Text(
+                    text = "确认清除",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = Color(0xFFDC2626),
+                    modifier = Modifier
+                        .clickable {
+                            confirming = false
+                            onClear()
+                        }
+                        .padding(vertical = 10.dp, horizontal = 4.dp),
+                )
+            }
+        }
     }
 }
 

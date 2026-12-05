@@ -189,6 +189,27 @@ jobs:
           OPENMAIC_VERSION_CODE: ${{ github.run_number }}
         run: ./gradlew --no-daemon assembleRelease -PabiFilters="$ABI"
 
+      # The parsers and the grading rule are pure functions over `org.json`, so
+      # they run on the JVM here — no emulator, a few seconds. This is the only
+      # place this Kotlin is ever executed: `assembleRelease` proves it compiles,
+      # not that a course document with a missing `answer` key produces a usable
+      # question.
+      #
+      # Runs after the build rather than before it so a red test still leaves an
+      # APK to inspect; the job fails either way, but the artifact exists.
+      - name: Unit-test the parsers and the report arithmetic
+        working-directory: mobile/android
+        run: ./gradlew --no-daemon :app:testDebugUnitTest
+
+      - name: Upload the test report when it fails
+        if: failure()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-unit-test-report
+          path: mobile/android/app/build/reports/tests/testDebugUnitTest/**
+          retention-days: 7
+
       - name: Rename and verify the APK
         run: |
           set -euo pipefail

@@ -106,14 +106,36 @@ internal fun computeProgress(
     progress: LearningProgress,
     courseId: String,
     scenes: List<SceneRow>,
+): CourseProgress = computeProgress(
+    visitedIds = progress.visitedScenes(courseId),
+    scores = scenes
+        .filter { it.quiz != null }
+        .mapNotNull { scene -> progress.quizScore(courseId, scene.id)?.let { scene.id to it } }
+        .toMap(),
+    scenes = scenes,
+)
+
+/**
+ * The arithmetic, without the store.
+ *
+ * Split out so it can be tested without a `Context`: `LearningProgress` needs
+ * `SharedPreferences`, which on a plain JVM unit test is a mock or nothing at
+ * all. This half is a pure function of the scene list and the record, and it is
+ * the half where a mistake would be visible in the report.
+ */
+internal fun computeProgress(
+    visitedIds: Set<String>,
+    scores: Map<String, Pair<Int, Int>>,
+    scenes: List<SceneRow>,
 ): CourseProgress {
-    val visitedIds = progress.visitedScenes(courseId)
+    // Count only scenes that are actually in the course: a record from a course
+    // that has since lost a scene must not push the count above the total.
     val visited = scenes.count { it.id in visitedIds }
     var earned = 0
     var total = 0
     for (scene in scenes) {
         if (scene.quiz == null) continue
-        val score = progress.quizScore(courseId, scene.id) ?: continue
+        val score = scores[scene.id] ?: continue
         earned += score.first
         total += score.second
     }

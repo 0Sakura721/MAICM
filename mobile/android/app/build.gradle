@@ -208,6 +208,19 @@ dependencies {
     // a transitive version for a class the activity *extends* is how a future
     // appcompat bump silently breaks the host.
     implementation 'androidx.activity:activity:1.11.0'
+
+    // JVM unit tests. The parsers (`parseSlideContent`, `parseQuizContent`) and
+    // the grading rule are pure functions over `org.json` — no Android types —
+    // so they can run on the JVM without an emulator. That matters more here
+    // than in most projects: CI is the only place this code is ever compiled,
+    // and "it compiled" says nothing about whether a real course document
+    // produces the right elements.
+    //
+    // `org.json` is not on the JVM by default; the artifact below is the same
+    // API the platform ships, so the tests exercise the code paths the device
+    // will take.
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20250517'
 }
 
 /**

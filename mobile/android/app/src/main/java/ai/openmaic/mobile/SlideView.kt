@@ -646,6 +646,17 @@ internal fun latexToReadable(source: String): String {
     text = Regex("""_\{([^}]*)\}""").replace(text) { subscript(it.groupValues[1]) }
     text = Regex("""_([A-Za-z0-9+\-])""").replace(text) { subscript(it.groupValues[1]) }
 
+    // Constructs a phone cannot typeset are expanded into something readable
+    // *before* the grouping braces are stripped. Left to the generic strip
+    // below, `\frac{a}{b}` would come out as `\fracab` — the macro glued to its
+    // arguments, which reads worse than the source did.
+    text = Regex("""\\frac\{([^{}]*)\}\{([^{}]*)\}""").replace(text) { match ->
+        "(${match.groupValues[1]})/(${match.groupValues[2]})"
+    }
+    text = Regex("""\\sqrt\{([^{}]*)\}""").replace(text) { match ->
+        "√(${match.groupValues[1]})"
+    }
+
     // Strip the spacing and grouping commands that only exist for the typesetter.
     text = text
         .replace("\\left", "")

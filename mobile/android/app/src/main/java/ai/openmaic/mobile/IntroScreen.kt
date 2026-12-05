@@ -49,6 +49,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 internal fun IntroScreen(
     onTour: () -> Unit,
     onStart: () -> Unit,
+    tourAvailable: Boolean,
 ) {
     val colors = MiuixTheme.colorScheme
     Column(
@@ -79,21 +80,26 @@ internal fun IntroScreen(
         IntroPoint("断网也能打开已生成的课程")
 
         Spacer(modifier = Modifier.height(40.dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(50.dp)
-                .background(Color(0xFF722ED1), RoundedCornerShape(12.dp))
-                .clickable(onClick = onTour),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = "看 5 分钟导览课",
-                style = MiuixTheme.textStyles.button,
-                color = Color.White,
-            )
+        // Tour button is hidden when the bundled guide asset could not be
+        // read: tapping it would otherwise dismiss the intro for good and
+        // land on an empty library with no explanation.
+        if (tourAvailable) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .background(Color(0xFF722ED1), RoundedCornerShape(12.dp))
+                    .clickable(onClick = onTour),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "看 5 分钟导览课",
+                    style = MiuixTheme.textStyles.button,
+                    color = Color.White,
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
         }
-        Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = "直接进入",
             style = MiuixTheme.textStyles.body1,

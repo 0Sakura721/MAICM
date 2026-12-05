@@ -2,6 +2,7 @@ import type { Page, Route } from '@playwright/test';
 import { test, expect } from '../fixtures/base';
 import { defaultTheme } from '../fixtures/test-data/slide-theme';
 import { seedServerDocument, uniqueStageId } from '../fixtures/server-seed';
+import { HERO_LOGO_SELECTOR } from '../pages/home.page';
 
 async function seedCourse(page: Page, name: string): Promise<void> {
   const stageId = uniqueStageId('e2e-skeleton');
@@ -93,7 +94,7 @@ test.describe('Home library skeleton', () => {
     await page.route('**/_next/static/**/*.js', (route) => route.abort());
     await page.goto('/');
     await expect(skeleton(page)).toBeVisible();
-    const logo = page.locator('img[alt="OpenMAIC"]');
+    const logo = page.locator(HERO_LOGO_SELECTOR);
     await expect(logo).toBeVisible();
     // The hero's entrance is CSS: it finishes without any script.
     await expect.poll(() => logo.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');

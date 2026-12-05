@@ -360,6 +360,14 @@ describe('PPT element reference Route → Director → real call_agent L2', () =
       expect(prompts).toContain('ordinary student-facing language');
       expect(mocks.directorPrompts.join('\n')).toContain('PAGE-REPORTED STATE');
     },
+    // This case drives the real route, the Director and a child agent end to
+    // end, so it costs seconds of real work — 3.9 s on a quiet runner, ~5.0 s
+    // once the shard's other files are competing for CPU. That put it within
+    // milliseconds of vitest's 5 s default and made it fail intermittently
+    // with "Test timed out in 5000ms", which reads as a logic failure but is
+    // just the default being too small for an integration test. An explicit
+    // budget keeps a genuine hang distinguishable from a busy runner.
+    30_000,
   );
 
   it('keeps static references accepted when browser runtime sampling is unsupported', async () => {

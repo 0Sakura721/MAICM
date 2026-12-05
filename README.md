@@ -1,3 +1,14 @@
+> **This repository is MAICM**, a fork of [THU-MAIC/OpenMAIC](https://github.com/THU-MAIC/OpenMAIC) that ships an Android app around the same engine. The upstream sync workflow is disabled here on purpose: the Android shell has diverged, and merging upstream into `main` would keep re-introducing code the shell does not track.
+>
+> What is different from upstream:
+>
+> - **A native app, not a browser wrapper.** The course library, the course page (scene list) and the player's chrome are Compose/Miuix. The WebView is inset to the canvas and renders exactly one scene.
+> - **`?embed=1`** — a classroom mode that keeps only the canvas, so a native host can draw its own header and prev/next bars without two sets of controls on one screen.
+> - **Two surfaces, one runtime.** Switching between the native home and the web workspace is a visibility change: the WebView is never destroyed, so a lesson keeps its JavaScript context, scroll position and any running conversation.
+> - The app is named **MAICM**; the applicationId stays `ai.openmaic.mobile`, so existing installs upgrade in place instead of needing a reinstall.
+>
+> Everything below is upstream's documentation and still applies to the web app.
+
 <!-- <p align="center">
   <img src="assets/logo-horizontal.png" alt="OpenMAIC" width="420"/>
 </p> -->

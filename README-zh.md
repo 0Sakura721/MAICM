@@ -1,3 +1,14 @@
+> **本仓库是 MAICM**，fork 自 [THU-MAIC/OpenMAIC](https://github.com/THU-MAIC/OpenMAIC)，在同一个引擎外挂了一个 Android 客户端。上游同步工作流在这里被**刻意禁用**：Android 外壳已经分叉，继续把上游合进 `main` 只会反复引入外壳不再跟踪的代码。
+>
+> 与上游的差别：
+>
+> - **是原生应用，不是浏览器套壳。** 课程库、课程页（场景列表）、播放器控制条都是 Compose/Miuix；WebView 被缩进到画布区域，只渲染当前一个场景。
+> - **`?embed=1`** —— 课堂页的"仅画布"模式：隐藏页面自己的顶栏、标签栏与控制条，让原生壳画自己的顶栏和上一页/下一页，避免一屏两套控件。
+> - **两个界面，一个运行时。** 原生首页和网页版之间切换只改可见性，WebView 从不销毁：课程保留 JavaScript 上下文、滚动位置和正在进行的对话。
+> - 应用名是 **MAICM**；applicationId 仍为 `ai.openmaic.mobile`，已安装的旧版本可以覆盖升级，不用卸载。
+>
+> 以下内容是上游文档，对网页版仍然适用。
+
 <!-- <p align="center">
   <img src="assets/logo-horizontal.png" alt="OpenMAIC" width="420"/>
 </p> -->

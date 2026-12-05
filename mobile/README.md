@@ -1,12 +1,27 @@
-# OpenMAIC-M — OpenMAIC 的 Android 版
+# MAICM — OpenMAIC 的 Android 版
 
 把 [THU-MAIC/OpenMAIC](https://github.com/THU-MAIC/OpenMAIC) 做成一个能装在手机上的 App：**服务端、数据库、渲染全在手机本地跑，不需要电脑，不需要外网数据库**。
 
 APK 由 GitHub Actions 编译，不从本机出包。版本历史见 [CHANGELOG.md](CHANGELOG.md)。
 
+
+## 原生外壳
+
+不是把网页塞进 WebView。课程库、课程页（场景列表）、播放器控制条都是原生（Compose + Miuix，配色取网页版的 `#722ed1` / 12dp 圆角 / 1px 边框），WebView 只在播放一个场景时出现，并且被缩进到画布区域：
+
+```
+首页（原生 · 课程库）
+  └─ 课程页（原生 · 场景列表）
+       └─ 播放器（原生顶栏 + 底栏，中间画布）
+```
+
+课堂页支持 `?embed=1`：只保留画布，隐藏页面自己的顶栏、标签栏与控制条 —— 否则一屏会有两套返回和翻页。原生底栏的上一页/下一页调用的是页面里同一个 `gatedSceneSwitch`，不是第二条导航路径。
+
+界面切换只改可见性，WebView 从不销毁，所以课程保留 JavaScript 上下文、滚动位置和正在进行的对话。是否停在网页版会被记住（`maicm.shell` 偏好）。
+
 ## 下载
 
-最新构建在 [Releases](https://github.com/0Sakura721/OpenMAIC-M/releases)。当前为 `v1.0.0-m7`，**只有 `arm64-v8a`**（近年所有 Android 手机），约 232 MB。tag 构建会拒绝发布非 arm64 的包。
+最新构建在 [Releases](https://github.com/0Sakura721/MAICM/releases)。当前为 `v1.0.0-m7`，**只有 `arm64-v8a`**（近年所有 Android 手机），约 232 MB。tag 构建会拒绝发布非 arm64 的包。
 
 签名证书 SHA-256：`39:C5:69:D0:9E:7B:38:3A:51:E8:DF:67:26:CD:BB:31:D9:33:7F:41:CA:BC:B4:BC:6E:18:2C:06:8C:3A:65:E6` —— 与 `sign-key` 仓库记录一致，后续版本可覆盖安装。
 

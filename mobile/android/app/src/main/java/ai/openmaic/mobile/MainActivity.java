@@ -64,6 +64,16 @@ public class MainActivity extends ComponentActivity {
     /** Name the page calls back on: `openmaicNative.onCourses(json)`. */
     private static final String COURSE_BRIDGE = "openmaicNative";
 
+    /**
+     * Which surface the app was last left on.
+     *
+     * Deliberately not in DeviceSettings' JSON: that file is the user's device
+     * configuration and travels with a backup to another phone. Where this
+     * device's screen happened to be is neither.
+     */
+    private static final String SHELL_PREFS = "maicm.shell";
+    private static final String PREF_WEB_SURFACE = "webSurface";
+
     private static final String START_URL = "http://127.0.0.1:" + SERVER_PORT + "/";
 
     /** How long the first boot may take before the app stops waiting. */
@@ -443,10 +453,14 @@ public class MainActivity extends ComponentActivity {
             public void onPageFinished(WebView view, String url) {
                 if (splash != null && splash.getVisibility() == View.VISIBLE) {
                     splash.setVisibility(View.GONE);
-                    // First paint: hand the screen to the native home rather than
-                    // the page. The WebView has finished loading underneath, so
-                    // "网页版" is instant and shows a rendered page, not a spinner.
-                    showShell();
+                    // First paint decides the surface: whichever the user left the
+                    // app on, or the home on a first launch. The page underneath
+                    // has already rendered, so either branch is instant.
+                    if (lastSurfaceWasWeb()) {
+                        showWeb();
+                    } else {
+                        showShell();
+                    }
                 }
                 // Ask for the library on every load: the page navigates after a
                 // course is created or deleted, and the shell's list has to
@@ -700,6 +714,7 @@ public class MainActivity extends ComponentActivity {
         // The handle floats above everything; over the home it would look like
         // part of the shell and compete with the "网页版" action.
         if (settingsHandle != null) settingsHandle.setVisibility(View.GONE);
+        writeLastSurface(false);
     }
 
     /** Reveal the page. The shell stays composed, so coming back is instant. */
@@ -707,6 +722,26 @@ public class MainActivity extends ComponentActivity {
         if (shell != null) shell.setVisible(false);
         if (webView != null) webView.setVisibility(View.VISIBLE);
         if (settingsHandle != null) settingsHandle.setVisibility(View.VISIBLE);
+        writeLastSurface(true);
+    }
+
+    /**
+     * Whether the app should come back on the page instead of the home.
+     *
+     * This is dsh-Go's third behaviour: the choice is remembered, so someone who
+     * works in the web app does not have to dismiss the home on every launch.
+     * First launch is the home — there is nothing to remember yet.
+     */
+    private boolean lastSurfaceWasWeb() {
+        return getSharedPreferences(SHELL_PREFS, MODE_PRIVATE)
+                .getBoolean(PREF_WEB_SURFACE, false);
+    }
+
+    private void writeLastSurface(boolean web) {
+        getSharedPreferences(SHELL_PREFS, MODE_PRIVATE)
+                .edit()
+                .putBoolean(PREF_WEB_SURFACE, web)
+                .apply();
     }
 
     // ------------------------------------------------------------ course library

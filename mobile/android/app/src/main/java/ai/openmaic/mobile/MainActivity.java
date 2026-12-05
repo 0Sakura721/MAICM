@@ -1563,6 +1563,14 @@ public class MainActivity extends ComponentActivity {
             exitPlayer();
             return;
         }
+        // A natively drawn slide owns the layer below that: back leaves the
+        // player and returns to the course page, exactly as it does in the web
+        // player, so the two surfaces behave the same under the same gesture.
+        if (shell != null && shell.isPlayingScene()
+                && shell.getView().getVisibility() == View.VISIBLE) {
+            shell.closePlayer();
+            return;
+        }
         // Inside the shell, back unwinds the shell's own stack first: a course
         // page returns to the library. Without this, back on a course page
         // would leave the app.

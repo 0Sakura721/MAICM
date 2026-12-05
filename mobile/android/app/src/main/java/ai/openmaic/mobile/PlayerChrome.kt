@@ -213,7 +213,7 @@ private fun PlayerBottomBar(
  * further" looks like.
  */
 @Composable
-private fun ChevronTarget(
+internal fun ChevronTarget(
     pointsLeft: Boolean,
     enabled: Boolean,
     large: Boolean = false,

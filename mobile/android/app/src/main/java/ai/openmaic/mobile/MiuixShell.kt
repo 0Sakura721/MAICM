@@ -61,6 +61,14 @@ data class SceneRow(
     val title: String,
     val index: Int,
     val kind: String,
+    /**
+     * The parsed slide, when this build can draw the scene itself.
+     *
+     * Null means "hand it to the web surface": a quiz needs its interaction
+     * model, an interactive scene is an iframe by definition, and a slide this
+     * parser could not read must not be shown as a blank page.
+     */
+    val slide: SlideCanvas?,
 )
 
 /** Java-friendly callbacks; the activity owns the network and the WebView. */
@@ -99,6 +107,12 @@ class MiuixShellHost(context: Context) {
     private var scenesLoaded by mutableStateOf(false)
     private var scenesError by mutableStateOf<String?>(null)
 
+    /**
+     * Index into [scenes] while a slide plays natively; null when the shell's
+     * own navigation is on screen (home or course page).
+     */
+    private var playingIndex by mutableStateOf<Int?>(null)
+
     /** Invoked when the user asks for the web surface. Set by the activity. */
     var onOpenWeb: Runnable? = null
 
@@ -120,10 +134,18 @@ class MiuixShellHost(context: Context) {
                 scenes = scenes,
                 scenesLoaded = scenesLoaded,
                 scenesError = scenesError,
+                playingIndex = playingIndex,
                 onOpenWeb = { onOpenWeb?.run() },
                 onOpenCourse = ::openCourse,
                 onOpenScene = { sceneId -> openScene(sceneId) },
                 onBack = ::closeCourse,
+                onClosePlayer = ::closePlayer,
+                onPrevScene = {
+                    playingIndex?.let { if (it > 0) playingIndex = it - 1 }
+                },
+                onNextScene = {
+                    playingIndex?.let { if (it < scenes.lastIndex) playingIndex = it + 1 }
+                },
             )
         }
     }
@@ -180,11 +202,20 @@ class MiuixShellHost(context: Context) {
 
     /** Back from a course page to the library. */
     fun closeCourse() {
+        playingIndex = null
         openCourseId = null
         openCourseTitle = ""
         scenes = emptyList()
         scenesLoaded = false
         scenesError = null
+    }
+
+    /** Whether a slide is playing natively (the back key's first layer). */
+    fun isPlayingScene(): Boolean = playingIndex != null
+
+    /** Leave the native player, keeping the course page underneath. */
+    fun closePlayer() {
+        playingIndex = null
     }
 
     /**
@@ -205,6 +236,18 @@ class MiuixShellHost(context: Context) {
 
     private fun openScene(sceneId: String) {
         val courseId = openCourseId ?: return
+        val index = scenes.indexOfFirst { it.id == sceneId }
+        if (index >= 0 && scenes[index].slide != null) {
+            // A slide is data, not markup. Drawing it here is the difference
+            // between an app and a browser: no WebView, no page load, and the
+            // scene switches at Compose's speed rather than the network's.
+            playingIndex = index
+            return
+        }
+        // A scene this build cannot draw goes to the web surface, and the
+        // native player closes: leaving it set would make the next return to
+        // the shell land on a slide the user has already left.
+        playingIndex = null
         onOpenScene?.onScene(courseId, sceneId)
     }
 }
@@ -274,6 +317,11 @@ private fun parseCourseDetail(json: String): Pair<String, List<SceneRow>> = try 
                 title = scene.optString("title").ifEmpty { "未命名场景" },
                 index = scene.optInt("order", index + 1),
                 kind = scene.optString("type"),
+                slide = if (scene.optString("type") == "slide") {
+                    parseSlideContent(scene.optJSONObject("content"))
+                } else {
+                    null
+                },
             )
         }.sortedBy { it.index }
     }
@@ -351,14 +399,27 @@ private fun ShellContent(
     scenes: List<SceneRow>,
     scenesLoaded: Boolean,
     scenesError: String?,
+    playingIndex: Int?,
     onOpenWeb: () -> Unit,
     onOpenCourse: (String) -> Unit,
     onOpenScene: (String) -> Unit,
     onBack: () -> Unit,
+    onClosePlayer: () -> Unit,
+    onPrevScene: () -> Unit,
+    onNextScene: () -> Unit,
 ) {
     val colors = maicmColors()
     MiuixTheme(colors = colors) {
-        if (openCourseId == null) {
+        if (playingIndex != null) {
+            SlidePlayerScreen(
+                courseTitle = openCourseTitle,
+                scenes = scenes,
+                index = playingIndex,
+                onBack = onClosePlayer,
+                onPrev = onPrevScene,
+                onNext = onNextScene,
+            )
+        } else if (openCourseId == null) {
             HomeScaffold(
                 status = status,
                 ready = ready,

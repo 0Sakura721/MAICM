@@ -9,6 +9,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.ConsoleMessage;
@@ -82,6 +83,13 @@ public class MainActivity extends ComponentActivity {
     private WebView webView;
     /** The native home, composed above the WebView. */
     private MiuixShellHost shell;
+    /**
+     * The player's top and bottom bars. Two narrow views rather than one
+     * overlay, so the canvas between them still receives every touch.
+     */
+    private PlayerChromeHost playerChrome;
+    /** Whether the current web page is a scene playing inside the player. */
+    private boolean playerVisible;
     /** The draggable settings handle that floats above the page. */
     private View settingsHandle;
     private View splash;
@@ -208,6 +216,23 @@ public class MainActivity extends ComponentActivity {
         shell.setVisible(false);
         root.addView(shell.getView(), new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // The player: two narrow bars pinned to the top and bottom edges, with
+        // nothing in between. A single full-screen ComposeView would swallow
+        // every touch meant for the canvas; the WebView is inset to the gap
+        // instead (see setPlayerVisible), so a tap in the middle reaches the
+        // scene. See PlayerChromeHost for why the page reports the counter.
+        playerChrome = new PlayerChromeHost(this);
+        playerChrome.setOnBack(this::exitPlayer);
+        playerChrome.setOnPrev(() -> dispatchPlayerCommand("prev"));
+        playerChrome.setOnNext(() -> dispatchPlayerCommand("next"));
+        playerChrome.setVisible(false);
+        root.addView(playerChrome.getTopBar(), new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP));
+        root.addView(playerChrome.getBottomBar(), new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM));
 
         LinearLayout splashGroup = new LinearLayout(this);
         splashGroup.setOrientation(LinearLayout.VERTICAL);
@@ -712,6 +737,9 @@ public class MainActivity extends ComponentActivity {
      * this whole arrangement exists for. INVISIBLE keeps the layout intact.
      */
     private void showShell() {
+        // The player belongs to the web surface: its bars and the WebView inset
+        // that made room for them go away with it.
+        if (playerVisible) setPlayerVisible(false);
         if (shell != null) shell.setVisible(true);
         if (webView != null) webView.setVisibility(View.INVISIBLE);
         // The handle floats above everything; over the home it would look like
@@ -772,6 +800,23 @@ public class MainActivity extends ComponentActivity {
                 if (shell != null) shell.onCourseDetailJson(json);
             });
         }
+
+        /**
+         * `{ index, total, title, canPrev, canNext }` from the embedded
+         * classroom (components/classroom/embed-bridge.tsx).
+         *
+         * The player chrome never reads the course document itself: the page
+         * already knows which scene is up and whether another one exists, and
+         * re-deriving that here would mean two sources of truth for one
+         * counter.
+         */
+        @JavascriptInterface
+        public void onScene(String json) {
+            if (json == null) return;
+            runOnUiThread(() -> {
+                if (playerChrome != null && playerVisible) playerChrome.onSceneJson(json);
+            });
+        }
     }
 
     /**
@@ -829,11 +874,69 @@ public class MainActivity extends ComponentActivity {
     private void openScene(String courseId, String sceneId) {
         if (webView == null || courseId == null || courseId.isEmpty()) return;
         showWeb();
-        String url = START_URL + "classroom/" + Uri.encode(courseId);
+        if (playerChrome != null) {
+            playerChrome.reset(shell != null ? shell.currentCourseTitle() : "");
+            setPlayerVisible(true);
+        }
+        // `embed=1` is the page's own instruction to keep only the canvas: the
+        // header and the control strip it would otherwise draw are hidden by
+        // CSS, and the scene state is reported to this app instead (see
+        // lib/classroom/embed-mode.ts and components/classroom/embed-bridge.tsx).
+        String url = START_URL + "classroom/" + Uri.encode(courseId) + "?embed=1";
         if (sceneId != null && !sceneId.isEmpty()) {
-            url += "?scene=" + Uri.encode(sceneId);
+            url += "&scene=" + Uri.encode(sceneId);
         }
         webView.loadUrl(url);
+    }
+
+    /**
+     * Show or hide the player's bars and inset the page to the gap between them.
+     *
+     * A layout margin, not padding: the page's own `100vh` has to equal the
+     * visible canvas height, otherwise the canvas is laid out for a screen it
+     * cannot see and ends up cropped under the bottom bar.
+     */
+    private void setPlayerVisible(boolean visible) {
+        playerVisible = visible;
+        if (visible) {
+            // A player is not a restorable surface: resuming it would need the
+            // course id and the scene id, and neither survives a cold start.
+            // Landing on the library is the honest answer — and it is where
+            // the user came from.
+            writeLastSurface(false);
+        }
+        if (playerChrome != null) playerChrome.setVisible(visible);
+        if (webView == null) return;
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) webView.getLayoutParams();
+        params.topMargin = visible && playerChrome != null ? dp(playerChrome.getTopHeightDp()) : 0;
+        params.bottomMargin =
+                visible && playerChrome != null ? dp(playerChrome.getBottomHeightDp()) : 0;
+        webView.setLayoutParams(params);
+        if (settingsHandle != null) {
+            settingsHandle.setVisibility(visible ? View.GONE : View.VISIBLE);
+        }
+    }
+
+    /** Leave the player, keeping the course page underneath. */
+    private void exitPlayer() {
+        if (!playerVisible) {
+            showShell();
+            return;
+        }
+        setPlayerVisible(false);
+        showShell();
+    }
+
+    /**
+     * Drive the page's own navigation. The commands are constants, so no string
+     * from the page is ever concatenated into the evaluated source.
+     */
+    private void dispatchPlayerCommand(String command) {
+        if (webView == null) return;
+        webView.evaluateJavascript(
+                "(function(){var b=window.__maicm;if(b&&typeof b." + command + "==='function')b."
+                        + command + "();})()",
+                null);
     }
 
     private void setStatus(String text) {
@@ -1492,6 +1595,14 @@ public class MainActivity extends ComponentActivity {
 
     @Override
     public void onBackPressed() {
+        // The player owns the first layer: back leaves the scene and returns to
+        // the course page. Letting it fall through to the WebView's history
+        // would land on the same classroom without `?embed=1` — the full web
+        // page, with the shell's bars gone and no way back to the course list.
+        if (playerVisible) {
+            exitPlayer();
+            return;
+        }
         // Inside the shell, back unwinds the shell's own stack first: a course
         // page returns to the library. Without this, back on a course page
         // would leave the app.

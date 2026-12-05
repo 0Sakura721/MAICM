@@ -58,6 +58,12 @@ import { SceneSidebar } from '@/components/stage/scene-sidebar';
 import { isTextEntryTarget } from '@/components/stage/page-rail';
 import { Header } from '@/components/header';
 import { CanvasArea } from '@/components/canvas/canvas-area';
+import {
+  EmbedBridge,
+  type EmbedCommands,
+  type EmbedSceneState,
+} from '@/components/classroom/embed-bridge';
+import { isEmbedMode } from '@/lib/classroom/embed-mode';
 import { Roundtable } from '@/components/roundtable';
 import { PlaybackEngine, computePlaybackView, shouldAutoResumeLecture } from '@/lib/playback';
 import type { EngineMode, TriggerEvent, Effect } from '@/lib/playback';
@@ -1509,6 +1515,33 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
       ? scenes.length
       : scenes.findIndex((s) => s.id === currentSceneId);
     const totalScenesCount = scenes.length + (hasNextPending ? 1 : 0);
+
+    // A native host that draws the chrome (`?embed=1`) drives the page through
+    // these — the same gated switches the on-screen controls use, so a tap in
+    // the native bar cannot skip an unsaved edit or a pending generation.
+    const embedCommands = useMemo<EmbedCommands>(
+      () => ({
+        next: () => handleNextScene(),
+        prev: () => handlePreviousScene(),
+        go: (index: number) => {
+          const target = scenes[index];
+          if (target) void gatedSceneSwitch(target.id);
+        },
+      }),
+      [handleNextScene, handlePreviousScene, gatedSceneSwitch, scenes],
+    );
+    // What the host's top and bottom bars display. Reported on change rather
+    // than polled, so the native chrome follows the page frame for frame.
+    const embedState = useMemo<EmbedSceneState>(
+      () => ({
+        index: Math.max(0, currentSceneIndex),
+        total: totalScenesCount,
+        title: currentScene?.title ?? '',
+        canPrev: currentSceneIndex > 0,
+        canNext: currentSceneIndex >= 0 && currentSceneIndex < totalScenesCount - 1,
+      }),
+      [currentSceneIndex, totalScenesCount, currentScene?.title],
+    );
     const showElementReference = coursewareReferenceEnabled && mode === 'playback';
     const canPickSlideElement = Boolean(
       showElementReference &&
@@ -2008,6 +2041,7 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
           isPresenting && !controlsVisible && 'cursor-none',
         )}
       >
+        {isEmbedMode() && <EmbedBridge state={embedState} commands={embedCommands} />}
         {mobile && mobilePanelOpen && (
           <button
             type="button"

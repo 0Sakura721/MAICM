@@ -47,6 +47,7 @@ import {
 import { useClassroomSession } from '@/lib/classroom/use-classroom-session';
 import { useEditModeFreshness } from '@/lib/classroom/use-edit-mode-freshness';
 import { applySceneDeepLink } from '@/lib/classroom/scene-deep-link';
+import { EMBED_DOCUMENT_ATTRIBUTE, isEmbedMode } from '@/lib/classroom/embed-mode';
 import { useRunCourse } from '@/lib/generation-run-client/use-run-course';
 import {
   pendingSceneFailureText,
@@ -98,6 +99,21 @@ function ClassroomSurfaceContent({
 
   const { mayGenerate, refreshOwnership } = useClassroomSession({ classroomId, variant });
   useEditModeFreshness(classroomId, variant);
+
+  // `?embed=1` means a native player already draws the header and the control
+  // strip, so the page keeps only the canvas (see lib/classroom/embed-mode).
+  //
+  // Set on <html> from an effect rather than rendered as an attribute: the
+  // markup is server-rendered without the query string, so an attribute that
+  // appeared only after hydration would either be discarded by React or
+  // mismatch. The CSS reads it from the document element. Only the standalone
+  // page can be embedded — a pane already lives inside the workspace chrome.
+  useEffect(() => {
+    if (variant !== 'page' || !isEmbedMode()) return;
+    const root = document.documentElement;
+    root.setAttribute(EMBED_DOCUMENT_ATTRIBUTE, '1');
+    return () => root.removeAttribute(EMBED_DOCUMENT_ATTRIBUTE);
+  }, [variant]);
 
   const loadClassroom = useCallback(
     async (isEffectCurrent: () => boolean): Promise<ClassroomLoadOutcome> => {

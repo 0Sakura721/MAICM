@@ -1146,3 +1146,24 @@ body:has([data-classroom-stage][data-mobile='true']) {
   .classroom-directory[data-open='true'] {
   bottom: 0;
 }
+
+/**
+ * `?embed=1` — a native host already draws the header, the counter and the
+ * prev/next strip (the Android player). Keeping the page's own would put two
+ * of every control on one screen, which is exactly the "this is still a web
+ * page" read embed mode exists to remove.
+ *
+ * Hidden with CSS rather than unmounted: each of these also owns behaviour
+ * that must stay alive — the play toggle, the caption switch, the whiteboard
+ * layer, the chat portal target. The host drives the same handlers through
+ * window.__maicm (see components/classroom/embed-bridge.tsx).
+ */
+html[data-embed='1'] .mobile-canvas-chrome,
+html[data-embed='1'] .mobile-canvas-menu,
+html[data-embed='1'] [data-testid='mobile-quiz-navigation'],
+html[data-embed='1'] .mobile-classroom-nav,
+html[data-embed='1'] .mobile-classroom-composer,
+html[data-embed='1'] .classroom-chat[data-open='true'],
+html[data-embed='1'] header {
+  display: none !important;
+}

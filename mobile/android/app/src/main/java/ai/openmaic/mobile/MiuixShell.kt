@@ -175,6 +175,9 @@ class MiuixShellHost(context: Context) {
     /** Whether the back key should close the course page instead of the app. */
     fun isInCourse(): Boolean = openCourseId != null
 
+    /** The open course's name, which the player's top bar repeats. */
+    fun currentCourseTitle(): String = openCourseTitle
+
     /** Back from a course page to the library. */
     fun closeCourse() {
         openCourseId = null
@@ -288,7 +291,7 @@ private fun parseCourseDetail(json: String): Pair<String, List<SceneRow>> = try 
  * the MIUI look, and the whole point of this screen is that it reads as the same
  * app the WebView renders.
  */
-private fun maicmColors() = lightColorScheme(
+internal fun maicmColors() = lightColorScheme(
     primary = Color(0xFF722ED1),
     onPrimary = Color.White,
     primaryVariant = Color(0xFF722ED1),

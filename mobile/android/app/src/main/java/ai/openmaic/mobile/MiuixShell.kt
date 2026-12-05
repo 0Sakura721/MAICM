@@ -150,37 +150,6 @@ class MiuixShellHost(context: Context) {
     /** The tour that ships in the APK; null if the asset could not be read. */
     private val builtIn: BuiltInCourse? = loadBuiltInCourse(context)
 
-    private val prefs = context.getSharedPreferences("maicm.shell", Context.MODE_PRIVATE)
-
-    /**
-     * First launch shows the intro. It is not a splash: the splash waits for
-     * the runtime, this explains what the runtime is for. Dismissed once, then
-     * never again — the app opens on the web home from then on.
-     */
-    private var showIntro by mutableStateOf(!prefs.getBoolean("introDone", false))
-
-    /** Read by the activity to decide which surface the first paint hands over to. */
-    fun shouldShowIntro(): Boolean = showIntro
-
-    private fun dismissIntro() {
-        if (!showIntro) return
-        showIntro = false
-        prefs.edit().putBoolean("introDone", true).apply()
-    }
-
-    private fun startTour() {
-        // Guard first: if the guide asset is missing, stay on the intro
-        // instead of writing introDone and landing on an empty library.
-        if (builtIn == null) return
-        dismissIntro()
-        openBuiltInCourse()
-    }
-
-    private fun startApp() {
-        dismissIntro()
-        onOpenWeb?.run()
-    }
-
     /** Invoked when the user asks for the web surface. Set by the activity. */
     var onOpenWeb: Runnable? = null
 
@@ -219,9 +188,6 @@ class MiuixShellHost(context: Context) {
                 scenesLoaded = scenesLoaded,
                 scenesError = scenesError,
                 playingIndex = playingIndex,
-                showIntro = showIntro,
-                onTour = ::startTour,
-                onStart = ::startApp,
                 builtIn = builtIn,
                 onOpenBuiltIn = ::openBuiltInCourse,
                 onOpenWeb = { onOpenWeb?.run() },
@@ -629,9 +595,6 @@ private fun ShellContent(
     scenesLoaded: Boolean,
     scenesError: String?,
     playingIndex: Int?,
-    showIntro: Boolean,
-    onTour: () -> Unit,
-    onStart: () -> Unit,
     builtIn: BuiltInCourse?,
     onOpenBuiltIn: () -> Unit,
     onOpenWeb: () -> Unit,
@@ -652,9 +615,7 @@ private fun ShellContent(
 ) {
     val colors = maicmColors()
     MiuixTheme(colors = colors) {
-        if (showIntro) {
-            IntroScreen(onTour = onTour, onStart = onStart, tourAvailable = builtIn != null)
-        } else if (showReport) {
+        if (showReport) {
             LearningReportScreen(
                 courseTitle = openCourseTitle,
                 scenes = scenes,

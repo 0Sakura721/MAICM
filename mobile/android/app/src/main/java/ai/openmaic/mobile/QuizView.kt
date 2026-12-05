@@ -58,6 +58,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 internal fun QuizScreen(
     quiz: Quiz,
     modifier: Modifier = Modifier,
+    onGraded: (QuizResult) -> Unit = {},
 ) {
     var phase by remember { mutableStateOf(QuizPhase.Cover) }
     var answers by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
@@ -82,8 +83,13 @@ internal fun QuizScreen(
                     textAnswers = textAnswers + (questionId to text)
                 },
                 onSubmit = {
-                    result = gradeQuiz(quiz, answers, textAnswers)
+                    val graded = gradeQuiz(quiz, answers, textAnswers)
+                    result = graded
                     phase = QuizPhase.Report
+                    // Reported once, at submission: a report is what the course
+                    // page's progress line accounts for, and re-reporting on
+                    // every recomposition would rewrite the same record.
+                    onGraded(graded)
                 },
             )
 

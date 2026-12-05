@@ -1,0 +1,126 @@
+package ai.openmaic.mobile
+
+import android.content.Context
+
+/**
+ * What this device remembers about a learner's progress through one course.
+ *
+ * Stored next to the app's other switches, in `SharedPreferences`, rather than in
+ * the course document: the document belongs to the server (or, for the bundled
+ * tour, to the APK), and writing progress into it would mean the record of
+ * "what I have seen" lived in the thing being seen. Progress is per device and
+ * per install, which is exactly what a preferences file is.
+ *
+ * Deliberately small: which scenes were opened, and the best result of each quiz
+ * scene. That is everything the course page's progress line and the learning
+ * report need — and anything more would be a claim this app cannot back up.
+ */
+internal class LearningProgress(context: Context) {
+
+    private val prefs =
+        context.getSharedPreferences("maicm.progress", Context.MODE_PRIVATE)
+
+    /** Scenes of a course that have been opened, keyed by course id. */
+    fun visitedScenes(courseId: String): Set<String> =
+        prefs.getStringSet(keyVisited(courseId), emptySet())?.toSet() ?: emptySet()
+
+    /**
+     * Record that a scene was opened.
+     *
+     * `StringSet` from `getStringSet` must not be mutated in place — the
+     * platform may hand back the same instance it stored — so this copies,
+     * adds, and writes the copy back.
+     */
+    fun markVisited(courseId: String, sceneId: String) {
+        val current = visitedScenes(courseId)
+        if (current.contains(sceneId)) return
+        prefs.edit().putStringSet(keyVisited(courseId), current + sceneId).apply()
+    }
+
+    /**
+     * The best score a quiz scene has been given, as `earned/total`.
+     *
+     * Best, not latest: a learner who retries a quiz to check their understanding
+     * should not watch their report get worse for it. A retry that scores lower
+     * keeps the earlier score, which is also how the web app's own completion
+     * summary treats an already-reviewed page.
+     */
+    fun quizScore(courseId: String, sceneId: String): Pair<Int, Int>? {
+        val earned = prefs.getInt(keyQuizEarned(courseId, sceneId), -1)
+        val total = prefs.getInt(keyQuizTotal(courseId, sceneId), -1)
+        return if (earned >= 0 && total > 0) earned to total else null
+    }
+
+    fun recordQuizScore(courseId: String, sceneId: String, earned: Int, total: Int) {
+        if (total <= 0) return
+        val previous = quizScore(courseId, sceneId)
+        // Compare by ratio, not by points: a quiz could be re-taken after the
+        // course was edited and no longer be worth the same total.
+        val better = previous == null ||
+            earned.toFloat() / total > previous.first.toFloat() / previous.second
+        if (!better) return
+        prefs.edit()
+            .putInt(keyQuizEarned(courseId, sceneId), earned)
+            .putInt(keyQuizTotal(courseId, sceneId), total)
+            .apply()
+    }
+
+    /** Forget one course's progress (offered from the report screen). */
+    fun clear(courseId: String) {
+        val keys = prefs.all.keys.filter { it.startsWith("visited:$courseId:") || it.startsWith("quiz:$courseId:") }
+        val editor = prefs.edit()
+        keys.forEach { editor.remove(it) }
+        editor.apply()
+    }
+
+    private fun keyVisited(courseId: String) = "visited:$courseId"
+    private fun keyQuizEarned(courseId: String, sceneId: String) = "quiz:$courseId:$sceneId:earned"
+    private fun keyQuizTotal(courseId: String, sceneId: String) = "quiz:$courseId:$sceneId:total"
+}
+
+/**
+ * A course's progress, reduced to the three numbers the UI shows.
+ *
+ * Computed from [LearningProgress] plus the course's own scene list, so a course
+ * that gained scenes since it was last opened shows the new total rather than a
+ * stale one.
+ */
+internal data class CourseProgress(
+    val visited: Int,
+    val sceneCount: Int,
+    /** Points earned and available across every quiz scene that has a score. */
+    val quizEarned: Int,
+    val quizTotal: Int,
+) {
+    val fraction: Float
+        get() = if (sceneCount <= 0) 0f else (visited.toFloat() / sceneCount).coerceIn(0f, 1f)
+
+    val isComplete: Boolean get() = sceneCount > 0 && visited >= sceneCount
+
+    val quizPercent: Int?
+        get() = if (quizTotal <= 0) null else Math.round(quizEarned.toFloat() / quizTotal * 100)
+}
+
+/** Fold the stored progress and the scene list into [CourseProgress]. */
+internal fun computeProgress(
+    progress: LearningProgress,
+    courseId: String,
+    scenes: List<SceneRow>,
+): CourseProgress {
+    val visitedIds = progress.visitedScenes(courseId)
+    val visited = scenes.count { it.id in visitedIds }
+    var earned = 0
+    var total = 0
+    for (scene in scenes) {
+        if (scene.quiz == null) continue
+        val score = progress.quizScore(courseId, scene.id) ?: continue
+        earned += score.first
+        total += score.second
+    }
+    return CourseProgress(
+        visited = visited,
+        sceneCount = scenes.size,
+        quizEarned = earned,
+        quizTotal = total,
+    )
+}

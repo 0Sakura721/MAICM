@@ -97,7 +97,75 @@ sealed class SlideElement {
     ) : SlideElement()
 
     /**
-     * A type this build does not draw (chart, table, latex, video, …).
+     * A chart. `series` is one array per legend, each the same length as
+     * `labels` — the shape the web renderer's ECharts option is built from.
+     */
+    data class Chart(
+        override val id: String,
+        override val left: Float,
+        override val top: Float,
+        override val width: Float,
+        override val height: Float,
+        override val rotate: Float,
+        val chartType: String,
+        val labels: List<String>,
+        val legends: List<String>,
+        val series: List<List<Float>>,
+        val stacked: Boolean,
+    ) : SlideElement()
+
+    /** A table: rows of cells, each cell able to span and to carry its own style. */
+    data class Table(
+        override val id: String,
+        override val left: Float,
+        override val top: Float,
+        override val width: Float,
+        override val height: Float,
+        override val rotate: Float,
+        /** Column widths as fractions of the total, in order. */
+        val colWidths: List<Float>,
+        val rows: List<List<TableCell>>,
+        val outlineColor: String?,
+        val outlineWidth: Float,
+        val themeColor: String?,
+        val rowHeader: Boolean,
+        val colHeader: Boolean,
+    ) : SlideElement()
+
+    /**
+     * A formula.
+     *
+     * `latex` is the source; `html` is KaTeX's rendering of it when the document
+     * was authored with a modern exporter. The phone cannot evaluate TeX, so it
+     * shows the source — see [LatexElementView] for why that is the honest
+     * choice rather than a placeholder box.
+     */
+    data class Latex(
+        override val id: String,
+        override val left: Float,
+        override val top: Float,
+        override val width: Float,
+        override val height: Float,
+        override val rotate: Float,
+        val latex: String,
+        val color: String?,
+        val align: String,
+    ) : SlideElement()
+
+    /** A video. Drawn as its poster with a play badge; see [VideoElementView]. */
+    data class Video(
+        override val id: String,
+        override val left: Float,
+        override val top: Float,
+        override val width: Float,
+        override val height: Float,
+        override val rotate: Float,
+        val src: String,
+        val poster: String?,
+    ) : SlideElement()
+
+    /**
+     * A type this build does not draw at all.
      *
      * Kept in the list rather than dropped: the placeholder is visible, so a
      * missing element reads as "not drawn yet" instead of a silently wrong
@@ -113,6 +181,18 @@ sealed class SlideElement {
         val kind: String,
     ) : SlideElement()
 }
+
+/** One table cell, as the document stores it. */
+data class TableCell(
+    val text: String,
+    val colspan: Int,
+    val rowspan: Int,
+    val bold: Boolean,
+    val color: String?,
+    val background: String?,
+    val fontSize: Float?,
+    val align: String?,
+)
 
 data class SlideGradient(
     val type: String,
@@ -245,9 +325,156 @@ private fun parseElement(obj: JSONObject): SlideElement? {
             )
         }
 
+        "chart" -> parseChartElement(obj, id, left, top, width, height, rotate)
+        "table" -> parseTableElement(obj, id, left, top, width, height, rotate)
+        "latex" -> parseLatexElement(obj, id, left, top, width, height, rotate)
+        "video" -> SlideElement.Video(
+            id = id,
+            left = left,
+            top = top,
+            width = width,
+            height = height,
+            rotate = rotate,
+            src = obj.optString("src").ifEmpty { obj.optString("mediaRef") },
+            poster = obj.optString("poster").ifEmpty { null },
+        )
+
         else -> SlideElement.Unsupported(id, left, top, width, height, rotate, type)
     }
 }
+
+/**
+ * A chart.
+ *
+ * Only the numbers are read. Axis styles, gradients and per-series colour from
+ * `importedStyle` are deliberately ignored: the native renderer derives its own
+ * palette from `themeColors`, and half-applying an imported style would look
+ * less like the web chart than a clean redraw of the same data does.
+ */
+private fun parseChartElement(
+    obj: JSONObject,
+    id: String,
+    left: Float,
+    top: Float,
+    width: Float,
+    height: Float,
+    rotate: Float,
+): SlideElement {
+    val data = obj.optJSONObject("data")
+    val labels = parseStringList(data?.optJSONArray("labels"))
+    val legends = parseStringList(data?.optJSONArray("legends"))
+    val seriesArray = data?.optJSONArray("series")
+    val series = if (seriesArray == null) {
+        emptyList()
+    } else {
+        (0 until seriesArray.length()).mapNotNull { index ->
+            val row = seriesArray.optJSONArray(index) ?: return@mapNotNull null
+            (0 until row.length()).map { row.optDouble(it, 0.0).toFloat() }
+        }
+    }
+    return SlideElement.Chart(
+        id = id,
+        left = left,
+        top = top,
+        width = width,
+        height = height,
+        rotate = rotate,
+        chartType = obj.optString("chartType", "column"),
+        labels = labels,
+        legends = legends,
+        series = series,
+        stacked = obj.optJSONObject("options")?.optBoolean("stack", false) ?: false,
+    )
+}
+
+private fun parseTableElement(
+    obj: JSONObject,
+    id: String,
+    left: Float,
+    top: Float,
+    width: Float,
+    height: Float,
+    rotate: Float,
+): SlideElement {
+    val colWidthsArray = obj.optJSONArray("colWidths")
+    val colWidths = if (colWidthsArray == null) {
+        emptyList()
+    } else {
+        (0 until colWidthsArray.length()).map { colWidthsArray.optDouble(it, 0.0).toFloat() }
+    }
+    val rowsArray = obj.optJSONArray("data")
+    val rows = if (rowsArray == null) {
+        emptyList()
+    } else {
+        (0 until rowsArray.length()).mapNotNull { rowIndex ->
+            val row = rowsArray.optJSONArray(rowIndex) ?: return@mapNotNull null
+            (0 until row.length()).mapNotNull { cellIndex ->
+                val cell = row.optJSONObject(cellIndex) ?: return@mapNotNull null
+                parseTableCell(cell)
+            }
+        }
+    }
+    val outline = obj.optJSONObject("outline")
+    val theme = obj.optJSONObject("theme")
+    return SlideElement.Table(
+        id = id,
+        left = left,
+        top = top,
+        width = width,
+        height = height,
+        rotate = rotate,
+        colWidths = colWidths,
+        rows = rows,
+        outlineColor = outline?.optString("color")?.ifEmpty { null },
+        outlineWidth = outline?.optDouble("width", 0.0)?.toFloat() ?: 0f,
+        themeColor = theme?.optString("color")?.ifEmpty { null },
+        rowHeader = theme?.optBoolean("rowHeader", false) ?: false,
+        colHeader = theme?.optBoolean("colHeader", false) ?: false,
+    )
+}
+
+private fun parseTableCell(cell: JSONObject): TableCell {
+    val style = cell.optJSONObject("style")
+    // `fontsize` is a CSS string in this document ("18px", "1.2em"), not a
+    // number, so it is read as text and parsed here rather than through optDouble
+    // — which would silently return the default for every styled cell.
+    val rawSize = style?.optString("fontsize").orEmpty()
+    val fontSize = Regex("""([0-9]+(?:\.[0-9]+)?)""")
+        .find(rawSize)
+        ?.groupValues
+        ?.getOrNull(1)
+        ?.toFloatOrNull()
+    return TableCell(
+        text = cell.optString("text"),
+        colspan = cell.optInt("colspan", 1).coerceAtLeast(1),
+        rowspan = cell.optInt("rowspan", 1).coerceAtLeast(1),
+        bold = style?.optBoolean("bold", false) ?: false,
+        color = style?.optString("color")?.ifEmpty { null },
+        background = style?.optString("backcolor")?.ifEmpty { null },
+        fontSize = fontSize,
+        align = style?.optString("align")?.ifEmpty { null },
+    )
+}
+
+private fun parseLatexElement(
+    obj: JSONObject,
+    id: String,
+    left: Float,
+    top: Float,
+    width: Float,
+    height: Float,
+    rotate: Float,
+): SlideElement = SlideElement.Latex(
+    id = id,
+    left = left,
+    top = top,
+    width = width,
+    height = height,
+    rotate = rotate,
+    latex = obj.optString("latex"),
+    color = obj.optString("color").ifEmpty { null },
+    align = obj.optString("align", "center"),
+)
 
 private fun parseGradient(obj: JSONObject?): SlideGradient? {
     if (obj == null) return null

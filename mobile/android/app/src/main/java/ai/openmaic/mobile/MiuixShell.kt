@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -127,6 +128,24 @@ class MiuixShellHost(context: Context) {
      */
     private var playingIndex by mutableStateOf<Int?>(null)
 
+    /** Whether the learning report is on screen (it sits above the course page). */
+    private var showReport by mutableStateOf(false)
+
+    /**
+     * Progress for the open course, recomputed whenever it could have changed.
+     *
+     * Not stored: it is a projection of [LearningProgress] over the scene list,
+     * and caching it would mean a second place that can disagree with the record.
+     */
+    private var courseProgress by mutableStateOf(CourseProgress(0, 0, 0, 0))
+    private var visitedSceneIds by mutableStateOf<Set<String>>(emptySet())
+    private var quizScores by mutableStateOf<Map<String, Pair<Int, Int>>>(emptyMap())
+
+    private val progress = LearningProgress(context)
+
+    /** Bumped to force a recompose after a write the composables cannot see. */
+    private var progressRevision by mutableStateOf(0)
+
     /** The tour that ships in the APK; null if the asset could not be read. */
     private val builtIn: BuiltInCourse? = loadBuiltInCourse(context)
 
@@ -169,7 +188,13 @@ class MiuixShellHost(context: Context) {
 
     val view: ComposeView = ComposeView(context).apply {
         setContent {
-            ShellContent(
+            // `progressRevision` is read so that a write to the record from a
+            // non-composable — the quiz's grading callback — still invalidates
+            // this scope and recomposes the progress line. Compose tracks
+            // snapshot reads, so the read itself is the subscription; `key`
+            // makes that contractual rather than incidental.
+            key(progressRevision) {
+                ShellContent(
                 status = statusText,
                 ready = ready,
                 courses = courses,
@@ -191,12 +216,35 @@ class MiuixShellHost(context: Context) {
                 onBack = ::closeCourse,
                 onClosePlayer = ::closePlayer,
                 onPrevScene = {
-                    playingIndex?.let { if (it > 0) playingIndex = it - 1 }
+                    playingIndex?.let {
+                        if (it > 0) {
+                            playingIndex = it - 1
+                            scenes.getOrNull(it - 1)?.let { scene ->
+                                openCourseId?.let { id -> markSceneVisited(id, scene.id) }
+                            }
+                        }
+                    }
                 },
                 onNextScene = {
-                    playingIndex?.let { if (it < scenes.lastIndex) playingIndex = it + 1 }
+                    playingIndex?.let {
+                        if (it < scenes.lastIndex) {
+                            playingIndex = it + 1
+                            scenes.getOrNull(it + 1)?.let { scene ->
+                                openCourseId?.let { id -> markSceneVisited(id, scene.id) }
+                            }
+                        }
+                    }
                 },
+                onQuizGraded = ::onQuizGraded,
+                progress = courseProgress,
+                visitedSceneIds = visitedSceneIds,
+                quizScores = quizScores,
+                showReport = showReport,
+                onOpenReport = ::openReport,
+                onCloseReport = ::closeReport,
+                onClearProgress = ::clearProgress,
             )
+            }
         }
     }
 
@@ -308,6 +356,7 @@ class MiuixShellHost(context: Context) {
             // the difference between an app and a browser: no WebView, no page
             // load, and the scene switches at Compose's speed rather than the
             // network's.
+            markSceneVisited(courseId, sceneId)
             playingIndex = index
             return
         }
@@ -316,6 +365,57 @@ class MiuixShellHost(context: Context) {
         // the shell land on a scene the user has already left.
         playingIndex = null
         onOpenScene?.onScene(courseId, sceneId)
+    }
+
+    /**
+     * Record that a scene was opened, and refresh the page's progress line.
+     *
+     * Opening counts as visiting. That is the weakest claim the app can make and
+     * the only one it can actually verify — it cannot see whether someone read
+     * the slide, and pretending otherwise would make the report fiction.
+     */
+    private fun markSceneVisited(courseId: String, sceneId: String) {
+        progress.markVisited(courseId, sceneId)
+        refreshProgress(courseId)
+    }
+
+    /** Recompute the open course's progress from the record and the scene list. */
+    private fun refreshProgress(courseId: String) {
+        visitedSceneIds = progress.visitedScenes(courseId)
+        quizScores = scenes
+            .filter { it.quiz != null }
+            .mapNotNull { scene ->
+                progress.quizScore(courseId, scene.id)?.let { scene.id to it }
+            }
+            .toMap()
+        courseProgress = computeProgress(progress, courseId, scenes)
+        progressRevision += 1
+    }
+
+    /**
+     * Called by the native quiz screen when a submission is graded.
+     *
+     * The best score wins inside [LearningProgress], so a retry cannot lower the
+     * report — see the note there.
+     */
+    internal fun onQuizGraded(sceneId: String, earned: Int, total: Int) {
+        val courseId = openCourseId ?: return
+        progress.recordQuizScore(courseId, sceneId, earned, total)
+        refreshProgress(courseId)
+    }
+
+    private fun openReport() {
+        showReport = true
+    }
+
+    private fun closeReport() {
+        showReport = false
+    }
+
+    private fun clearProgress() {
+        val courseId = openCourseId ?: return
+        progress.clear(courseId)
+        refreshProgress(courseId)
     }
 }
 
@@ -484,11 +584,29 @@ private fun ShellContent(
     onClosePlayer: () -> Unit,
     onPrevScene: () -> Unit,
     onNextScene: () -> Unit,
+    onQuizGraded: (sceneId: String, earned: Int, total: Int) -> Unit,
+    progress: CourseProgress,
+    visitedSceneIds: Set<String>,
+    quizScores: Map<String, Pair<Int, Int>>,
+    showReport: Boolean,
+    onOpenReport: () -> Unit,
+    onCloseReport: () -> Unit,
+    onClearProgress: () -> Unit,
 ) {
     val colors = maicmColors()
     MiuixTheme(colors = colors) {
         if (showIntro) {
             IntroScreen(onTour = onTour, onStart = onStart)
+        } else if (showReport) {
+            LearningReportScreen(
+                courseTitle = openCourseTitle,
+                scenes = scenes,
+                progress = progress,
+                visitedSceneIds = visitedSceneIds,
+                quizScores = quizScores,
+                onBack = onCloseReport,
+                onClear = onClearProgress,
+            )
         } else if (playingIndex != null) {
             SlidePlayerScreen(
                 courseTitle = openCourseTitle,
@@ -497,6 +615,7 @@ private fun ShellContent(
                 onBack = onClosePlayer,
                 onPrev = onPrevScene,
                 onNext = onNextScene,
+                onQuizGraded = onQuizGraded,
             )
         } else if (openCourseId == null) {
             HomeScaffold(
@@ -518,6 +637,8 @@ private fun ShellContent(
                 onOpenScene = onOpenScene,
                 onBack = onBack,
                 onOpenWeb = onOpenWeb,
+                progress = progress,
+                onOpenReport = onOpenReport,
             )
         }
     }
@@ -639,6 +760,8 @@ private fun CourseScaffold(
     onOpenScene: (String) -> Unit,
     onBack: () -> Unit,
     onOpenWeb: () -> Unit,
+    progress: CourseProgress,
+    onOpenReport: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
     Scaffold(
@@ -723,14 +846,26 @@ private fun CourseScaffold(
                     }
                 }
 
-                else -> items(scenes, key = { it.id }) { scene ->
-                    SceneCard(scene = scene, onClick = { onOpenScene(scene.id) })
+                else -> {
+                    // The progress line sits above the scenes, not below them:
+                    // "3 / 12" is context for the list that follows, and at the
+                    // bottom it would be read after the decision it informs.
+                    item {
+                        ProgressCard(progress = progress, onOpenReport = onOpenReport)
+                    }
+                    items(scenes, key = { it.id }) { scene ->
+                        SceneCard(
+                            scene = scene,
+                            visited = scene.id in visitedSceneIds,
+                            onClick = { onOpenScene(scene.id) },
+                        )
+                    }
                 }
             }
 
             item {
                 Text(
-                    text = "点场景进入播放；画面由网页版渲染，其余都在本机完成。",
+                    text = "点场景进入播放。幻灯与测验都在本机绘制，其余由网页版处理。",
                     style = MiuixTheme.textStyles.footnote1,
                     color = colors.onBackgroundVariant,
                     modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
@@ -811,8 +946,67 @@ private fun CourseCard(course: CourseRow, onClick: () -> Unit) {
     }
 }
 
+/**
+ * The progress line above the scene list, and the way into the report.
+ *
+ * Shows only what is known: scenes opened, and the quiz score when there is
+ * one. Before anything is opened it shows a quiet "还没开始" rather than 0%,
+ * because 0% of a course you have not begun reads as a failing grade.
+ */
+@Composable
+private fun ProgressCard(progress: CourseProgress, onOpenReport: () -> Unit) {
+    val colors = MiuixTheme.colorScheme
+    MaicmCard(onClick = onOpenReport) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (progress.visited == 0) {
+                        "还没开始"
+                    } else if (progress.isComplete) {
+                        "这门课看完了"
+                    } else {
+                        "已看 ${progress.visited} / ${progress.sceneCount} 个场景"
+                    },
+                    style = MiuixTheme.textStyles.body1,
+                    color = colors.onSurface,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                // A bar rather than a percentage on its own: the length is the
+                // thing the eye reads, and the number is there for precision.
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .background(Color(0xFFF0F0F3), RoundedCornerShape(3.dp)),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(progress.fraction.coerceIn(0f, 1f))
+                            .height(6.dp)
+                            .background(colors.primary, RoundedCornerShape(3.dp)),
+                    )
+                }
+                if (progress.quizPercent != null) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "测验 ${progress.quizEarned} / ${progress.quizTotal} 分",
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = colors.onSurfaceVariantSummary,
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = "报告 ›",
+                style = MiuixTheme.textStyles.footnote1,
+                color = colors.primary,
+            )
+        }
+    }
+}
+
 /** The scene's type, reduced to the word the web app uses for it. */
-private fun sceneKindLabel(kind: String): String = when (kind) {
+internal fun sceneKindLabel(kind: String): String = when (kind) {
     "slide" -> "幻灯片"
     "quiz" -> "测验"
     "interactive" -> "互动"
@@ -821,7 +1015,7 @@ private fun sceneKindLabel(kind: String): String = when (kind) {
 }
 
 @Composable
-private fun SceneCard(scene: SceneRow, onClick: () -> Unit) {
+private fun SceneCard(scene: SceneRow, visited: Boolean, onClick: () -> Unit) {
     val colors = MiuixTheme.colorScheme
     MaicmCard(onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -831,7 +1025,7 @@ private fun SceneCard(scene: SceneRow, onClick: () -> Unit) {
                 color = colors.primary,
                 modifier = Modifier.width(28.dp),
             )
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.fillMaxWidth().weight(1f)) {
                 Text(
                     text = scene.title,
                     style = MiuixTheme.textStyles.headline1,
@@ -845,6 +1039,12 @@ private fun SceneCard(scene: SceneRow, onClick: () -> Unit) {
                     style = MiuixTheme.textStyles.footnote2,
                     color = colors.onSurfaceVariantSummary,
                 )
+            }
+            // A visited mark, not a lock: it says "you have been here", which is
+            // what the report counts. Nothing is gated on it.
+            if (visited) {
+                Spacer(modifier = Modifier.width(8.dp))
+                CheckBadge()
             }
         }
     }

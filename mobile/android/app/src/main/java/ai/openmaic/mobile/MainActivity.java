@@ -83,6 +83,10 @@ public class MainActivity extends ComponentActivity {
     /** The draggable settings handle that floats above the page. */
     private View settingsHandle;
     private View splash;
+    /** The native settings screen while it is up; null when it is not. */
+    private View settingsView;
+    /** The activity's root container; see [buildLayout]. */
+    private FrameLayout root;
     private TextView splashStatus;
     private ProgressBar splashProgress;
 
@@ -171,7 +175,10 @@ public class MainActivity extends ComponentActivity {
     // ---------------------------------------------------------------- views
 
     private View buildLayout() {
-        FrameLayout root = new FrameLayout(this);
+        // Held on the activity, not just as a local: the settings screen is
+        // mounted and unmounted long after layout is built, and it needs the
+        // same root the shell and the player are added to.
+        root = new FrameLayout(this);
 
         webView = new WebView(this);
         // The page paints its own background, but there is a gap between this
@@ -1243,154 +1250,82 @@ public class MainActivity extends ComponentActivity {
                 .apply();
     }
 
+    /**
+     * The app's own switches, drawn natively.
+     *
+     * Replaces a Java `AlertDialog` of `CheckBox`/`RadioButton` rows. The
+     * behaviour is the same — same DeviceSettings keys, same "local network
+     * takes effect next launch" caveat — because the complaint was never about
+     * behaviour. It was that the one screen built from system-styled widgets
+     * looked like a different app from the course library and the player around
+     * it.
+     *
+     * A full-screen ComposeView over the root rather than a dialog: the same
+     * shape as the shell and the player, so back closes it and nothing floats a
+     * differently-cornered panel over the page.
+     */
     private void showSettingsDialog() {
-        android.widget.LinearLayout panel = new android.widget.LinearLayout(this);
-        panel.setOrientation(android.widget.LinearLayout.VERTICAL);
-        int pad = dp(20);
-        panel.setPadding(pad, dp(8), pad, dp(8));
-
-        panel.addView(sectionLabel("本地服务"));
-
-        android.widget.CheckBox allowLocal = new android.widget.CheckBox(this);
-        allowLocal.setText("允许访问局域网模型服务");
-        allowLocal.setChecked(DeviceSettings.readAllowLocalNetworks(this));
-        panel.addView(allowLocal);
-
-        panel.addView(
-                hint(
-                        "勾选后，模型服务商可以填写局域网地址（如 LM Studio、Ollama 的 http://192.168.x.x:端口）。\n\n修改在下次启动应用后生效。\n\n仅在你信任所在网络时开启。"));
-
-        panel.addView(sectionLabel("更新"));
-
-        android.widget.CheckBox autoCheck = new android.widget.CheckBox(this);
-        autoCheck.setText("每次启动检查更新");
-        autoCheck.setChecked(DeviceSettings.readAutoCheckUpdates(this));
-        panel.addView(autoCheck);
-
-        panel.addView(
-                hint(
-                        "开启后，启动时向 GitHub 查询是否有新版本；关闭时只在下面手动检查。\n\n"
-                                + "检查只读取公开发布信息，不需要账号，也不会发送任何使用数据。"));
-
-        android.widget.TextView channelLabel = new android.widget.TextView(this);
-        channelLabel.setText("接收哪个版本");
-        channelLabel.setTextSize(14);
-        channelLabel.setPadding(0, dp(12), 0, dp(6));
-        panel.addView(channelLabel);
-
-        android.widget.RadioGroup channels = new android.widget.RadioGroup(this);
-        channels.setOrientation(android.widget.RadioGroup.VERTICAL);
-
-        android.widget.RadioButton release = new android.widget.RadioButton(this);
-        release.setId(View.generateViewId());
-        release.setText("正式版（只提示正式发布）");
-        channels.addView(release);
-
-        android.widget.RadioButton preview = new android.widget.RadioButton(this);
-        preview.setId(View.generateViewId());
-        preview.setText("预览版（含预发布构建）");
-        channels.addView(preview);
-
-        boolean wantsPreview =
-                DeviceSettings.CHANNEL_PREVIEW.equals(DeviceSettings.readUpdateChannel(this));
-        if (wantsPreview) preview.setChecked(true);
-        else release.setChecked(true);
-        panel.addView(channels);
-
-        panel.addView(
-                hint(
-                        "目前所有已发布的构建都是预发布版，所以「正式版」暂时查不到任何更新——"
-                                + "它要等第一个正式版发布后才有内容。想跟进最新修复就选「预览版」。"));
-
-        android.widget.TextView current = new TextView(this);
-        current.setText("当前版本：" + UpdateChecker.installedVersion(this));
-        current.setTextSize(13);
-        current.setTextColor(Color.rgb(107, 114, 128));
-        current.setPadding(0, dp(12), 0, 0);
-        panel.addView(current);
-
-        android.widget.Button checkNow = new android.widget.Button(this);
-        checkNow.setText("立即检查更新");
-        checkNow.setAllCaps(false);
-        panel.addView(checkNow);
-
-        // The dialog body can exceed the screen once all of this is in it.
-        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
-        scroll.addView(panel);
-
-        android.app.AlertDialog dialog =
-                new android.app.AlertDialog.Builder(this)
-                        .setTitle("应用设置")
-                        .setView(scroll)
-                        .setNegativeButton("取消", null)
-                        .setPositiveButton("保存", null)
-                        .create();
-
-        checkNow.setOnClickListener(
-                view -> {
-                    String channel =
-                            channels.getCheckedRadioButtonId() == preview.getId()
-                                    ? DeviceSettings.CHANNEL_PREVIEW
-                                    : DeviceSettings.CHANNEL_RELEASE;
-                    checkForUpdates(channel, true);
-                });
-
-        dialog.setOnShowListener(
-                ignored -> {
-                    // Set the listener after showing so validation can keep the
-                    // dialog open instead of dismissing on a failed save.
-                    dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE)
-                            .setOnClickListener(
-                                    view -> {
-                                        boolean localChecked = allowLocal.isChecked();
-                                        boolean autoChecked = autoCheck.isChecked();
-                                        String channel =
-                                                channels.getCheckedRadioButtonId() == preview.getId()
-                                                        ? DeviceSettings.CHANNEL_PREVIEW
-                                                        : DeviceSettings.CHANNEL_RELEASE;
-                                        if (localChecked == DeviceSettings.readAllowLocalNetworks(this)
-                                                && autoChecked == DeviceSettings.readAutoCheckUpdates(this)
-                                                && channel.equals(DeviceSettings.readUpdateChannel(this))) {
-                                            dialog.dismiss();
-                                            return;
-                                        }
-                                        try {
-                                            JSONObject changes = new JSONObject();
-                                            changes.put(DeviceSettings.KEY_ALLOW_LOCAL_NETWORKS, localChecked);
-                                            changes.put(DeviceSettings.KEY_AUTO_CHECK_UPDATES, autoChecked);
-                                            changes.put(DeviceSettings.KEY_UPDATE_CHANNEL, channel);
-                                            DeviceSettings.write(this, changes);
-                                            toast(
-                                                    localChecked
-                                                                    != DeviceSettings.readAllowLocalNetworks(this)
-                                                            ? "设置已保存"
-                                                            : "设置已保存，局域网开关下次启动生效");
-                                            dialog.dismiss();
-                                        } catch (Exception error) {
-                                            Log.e(TAG, "save settings failed", error);
-                                            toast("保存失败：" + error.getMessage());
-                                        }
-                                    });
-                });
-        dialog.show();
+        if (settingsView != null) return;
+        SettingsState initial = SettingsScreenKt.readSettingsState(
+                this, UpdateChecker.installedVersion(this));
+        View view = SettingsScreenKt.buildSettingsView(
+                this,
+                initial,
+                this::hideSettingsView,
+                this::saveSettings,
+                (channel) -> checkForUpdates(channel, true));
+        view.setBackgroundColor(Color.WHITE);
+        settingsView = view;
+        root.addView(
+                view,
+                new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        if (settingsHandle != null) settingsHandle.setVisibility(View.GONE);
     }
 
-    private android.widget.TextView sectionLabel(String text) {
-        android.widget.TextView label = new android.widget.TextView(this);
-        label.setText(text);
-        label.setTextSize(13);
-        label.setTextColor(Color.rgb(55, 65, 81));
-        label.setPadding(0, dp(16), 0, dp(4));
-        return label;
+    /** Close the settings screen and restore the handle that opens it. */
+    private void hideSettingsView() {
+        if (settingsView == null) return;
+        View view = settingsView;
+        settingsView = null;
+        if (view.getParent() instanceof ViewGroup) {
+            ((ViewGroup) view.getParent()).removeView(view);
+        }
+        if (settingsHandle != null) settingsHandle.setVisibility(View.VISIBLE);
     }
 
-    private android.widget.TextView hint(String text) {
-        android.widget.TextView view = new android.widget.TextView(this);
-        view.setText(text);
-        view.setTextSize(13);
-        view.setTextColor(Color.rgb(107, 114, 128));
-        view.setPadding(0, dp(6), 0, dp(4));
-        return view;
+    /** Whether the native settings screen is up (the back key's first layer). */
+    private boolean isSettingsOpen() {
+        return settingsView != null;
+    }
+
+    /**
+     * Persist the switches the screen reported.
+     *
+     * Written only when something actually changed: an unchanged save would still
+     * rewrite the file and toast, and a user who opened the screen to look should
+     * not be told "已保存" for having done so.
+     */
+    private void saveSettings(SettingsState updated) {
+        boolean localChanged =
+                updated.getAllowLocalNetworks() != DeviceSettings.readAllowLocalNetworks(this);
+        boolean autoChanged =
+                updated.getAutoCheckUpdates() != DeviceSettings.readAutoCheckUpdates(this);
+        boolean channelChanged =
+                !updated.getChannel().equals(DeviceSettings.readUpdateChannel(this));
+        hideSettingsView();
+        if (!localChanged && !autoChanged && !channelChanged) return;
+        try {
+            JSONObject changes = new JSONObject();
+            changes.put(DeviceSettings.KEY_ALLOW_LOCAL_NETWORKS, updated.getAllowLocalNetworks());
+            changes.put(DeviceSettings.KEY_AUTO_CHECK_UPDATES, updated.getAutoCheckUpdates());
+            changes.put(DeviceSettings.KEY_UPDATE_CHANNEL, updated.getChannel());
+            DeviceSettings.write(this, changes);
+            toast(localChanged ? "设置已保存，局域网开关下次启动生效" : "设置已保存");
+        } catch (Exception error) {
+            Log.e(TAG, "save settings failed", error);
+            toast("保存失败：" + error.getMessage());
+        }
     }
 
     /**
@@ -1559,6 +1494,13 @@ public class MainActivity extends ComponentActivity {
 
     @Override
     public void onBackPressed() {
+        // The settings screen is a full-screen overlay, so it is the outermost
+        // layer: back closes it and returns to whatever was underneath, rather
+        // than dismissing the app or reaching a page the user cannot see.
+        if (isSettingsOpen()) {
+            hideSettingsView();
+            return;
+        }
         // The player owns the first layer: back leaves the scene and returns to
         // the course page. Letting it fall through to the WebView's history
         // would land on the same classroom without `?embed=1` — the full web

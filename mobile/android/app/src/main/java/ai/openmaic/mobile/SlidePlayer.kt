@@ -43,6 +43,7 @@ internal fun SlidePlayerScreen(
     onBack: () -> Unit,
     onPrev: () -> Unit,
     onNext: () -> Unit,
+    onQuizGraded: (sceneId: String, earned: Int, total: Int) -> Unit = { _, _, _ -> },
 ) {
     val colors = MiuixTheme.colorScheme
     val scene = scenes.getOrNull(index)
@@ -93,6 +94,9 @@ internal fun SlidePlayerScreen(
                     QuizScreen(
                         quiz = quiz,
                         modifier = Modifier.fillMaxSize(),
+                        onGraded = { result ->
+                            onQuizGraded(scene.id, result.earned, result.totalPoints)
+                        },
                     )
                 }
             } else {

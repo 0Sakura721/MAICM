@@ -162,7 +162,7 @@ private fun parseQuizOptions(array: JSONArray?, type: QuizQuestionType): List<Qu
     return options
 }
 
-private fun parseStringList(array: JSONArray?): List<String> {
+internal fun parseStringList(array: JSONArray?): List<String> {
     if (array == null) return emptyList()
     val values = ArrayList<String>(array.length())
     for (i in 0 until array.length()) {

@@ -54,9 +54,9 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: 'OpenMAIC',
+  title: 'MAICM',
   description:
-    'The open-source AI interactive classroom. Upload a PDF to instantly generate an immersive, multi-agent learning experience.',
+    'MAICM — describe what you want to learn and get an immersive, multi-agent interactive classroom.',
 };
 
 export default async function RootLayout({

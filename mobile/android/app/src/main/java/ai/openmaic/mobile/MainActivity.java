@@ -1271,9 +1271,22 @@ public class MainActivity extends ComponentActivity {
         View view = SettingsScreenKt.buildSettingsView(
                 this,
                 initial,
-                this::hideSettingsView,
-                this::saveSettings,
-                (channel) -> checkForUpdates(channel, true));
+                // Explicit lambdas, not method references: Kotlin's `() -> Unit`
+                // is `Function0<Unit>` on the Java side, and a `void` method
+                // reference cannot satisfy it ("void cannot be converted to
+                // Unit"). A body with an implicit `Unit.INSTANCE` can.
+                () -> {
+                    hideSettingsView();
+                    return kotlin.Unit.INSTANCE;
+                },
+                (updated) -> {
+                    saveSettings(updated);
+                    return kotlin.Unit.INSTANCE;
+                },
+                (channel) -> {
+                    checkForUpdates(channel, true);
+                    return kotlin.Unit.INSTANCE;
+                });
         view.setBackgroundColor(Color.WHITE);
         settingsView = view;
         root.addView(

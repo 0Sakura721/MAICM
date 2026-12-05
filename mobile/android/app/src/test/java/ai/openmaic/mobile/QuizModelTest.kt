@@ -2,7 +2,6 @@ package ai.openmaic.mobile
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -173,17 +172,19 @@ class QuizModelTest {
             ),
         )!!.questions.single()
 
-        // Right, in either order.
-        assertTrue(gradeChoiceQuestion(q, listOf("A", "C")).correct)
-        assertTrue(gradeChoiceQuestion(q, listOf("C", "A")).correct)
+        // `QuizGrade.correct` is nullable — null means "not machine-graded",
+        // which a choice question never is. Comparing against `true`/`false`
+        // keeps that distinction visible instead of asserting it away.
+        assertEquals(true, gradeChoiceQuestion(q, listOf("A", "C")).correct)
+        assertEquals(true, gradeChoiceQuestion(q, listOf("C", "A")).correct)
         assertEquals(3, gradeChoiceQuestion(q, listOf("A", "C")).earned)
 
         // An extra pick is wrong, not "contains the answer".
-        assertFalse(gradeChoiceQuestion(q, listOf("A", "B", "C")).correct)
+        assertEquals(false, gradeChoiceQuestion(q, listOf("A", "B", "C")).correct)
         // A partial pick is wrong.
-        assertFalse(gradeChoiceQuestion(q, listOf("A")).correct)
+        assertEquals(false, gradeChoiceQuestion(q, listOf("A")).correct)
         // Nothing picked is wrong, even though the key is non-empty.
-        assertFalse(gradeChoiceQuestion(q, emptyList()).correct)
+        assertEquals(false, gradeChoiceQuestion(q, emptyList()).correct)
         assertEquals(0, gradeChoiceQuestion(q, listOf("B")).earned)
     }
 
@@ -192,8 +193,8 @@ class QuizModelTest {
         val q = parseQuizContent(
             content("""{"id":"q","type":"single","question":"?","options":[{"label":"A","value":"A"}]}"""),
         )!!.questions.single()
-        assertFalse(gradeChoiceQuestion(q, listOf("A")).correct)
-        assertFalse(gradeChoiceQuestion(q, emptyList()).correct)
+        assertEquals(false, gradeChoiceQuestion(q, listOf("A")).correct)
+        assertEquals(false, gradeChoiceQuestion(q, emptyList()).correct)
     }
 
     @Test

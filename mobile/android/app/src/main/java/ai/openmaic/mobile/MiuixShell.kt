@@ -219,26 +219,8 @@ class MiuixShellHost(context: Context) {
                 onOpenScene = { sceneId -> openScene(sceneId) },
                 onBack = ::closeCourse,
                 onClosePlayer = ::closePlayer,
-                onPrevScene = {
-                    playingIndex?.let {
-                        if (it > 0) {
-                            playingIndex = it - 1
-                            scenes.getOrNull(it - 1)?.let { scene ->
-                                openCourseId?.let { id -> markSceneVisited(id, scene.id) }
-                            }
-                        }
-                    }
-                },
-                onNextScene = {
-                    playingIndex?.let {
-                        if (it < scenes.lastIndex) {
-                            playingIndex = it + 1
-                            scenes.getOrNull(it + 1)?.let { scene ->
-                                openCourseId?.let { id -> markSceneVisited(id, scene.id) }
-                            }
-                        }
-                    }
-                },
+                onPrevScene = { moveWithinPlayer(-1) },
+                onNextScene = { moveWithinPlayer(1) },
                 onQuizGraded = ::onQuizGraded,
                 progress = courseProgress,
                 visitedSceneIds = visitedSceneIds,
@@ -386,6 +368,22 @@ class MiuixShellHost(context: Context) {
         refreshProgress(BUILT_IN_COURSE_ID)
     }
 
+    /**
+     * Move the native player by [delta] scenes, recording the arrival.
+     *
+     * One helper for both directions rather than two near-identical lambdas: the
+     * bounds check, the index update and the visit record are the same code with
+     * a signed delta, and having written it twice is how the two would drift.
+     */
+    private fun moveWithinPlayer(delta: Int) {
+        val current = playingIndex ?: return
+        val target = current + delta
+        if (target !in scenes.indices) return
+        playingIndex = target
+        val courseId = openCourseId ?: return
+        markSceneVisited(courseId, scenes[target].id)
+    }
+
     private fun openScene(sceneId: String) {
         val courseId = openCourseId ?: return
         val index = scenes.indexOfFirst { it.id == sceneId }
@@ -402,6 +400,11 @@ class MiuixShellHost(context: Context) {
         // native player closes: leaving it set would make the next return to
         // the shell land on a scene the user has already left.
         playingIndex = null
+        // Counted as visited too. The scene is being opened either way, and the
+        // alternative — recording only the scenes this build happens to render —
+        // would leave every interactive and pbl scene permanently "unseen" in the
+        // report, no matter how much of the course the learner actually covered.
+        if (index >= 0) markSceneVisited(courseId, sceneId)
         onOpenScene?.onScene(courseId, sceneId)
     }
 

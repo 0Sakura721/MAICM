@@ -471,12 +471,14 @@ public class MainActivity extends ComponentActivity {
             public void onPageFinished(WebView view, String url) {
                 if (splash != null && splash.getVisibility() == View.VISIBLE) {
                     splash.setVisibility(View.GONE);
-                    // The web home is the app's home. It is where a course is
-                    // started, and it is the screen the product is judged by —
-                    // opening on a library the user has not filled yet reads as
-                    // an empty lobby. The native library is one back press away
-                    // once there is something in it.
-                    showWeb();
+                    // The web home is the app's home — except on the very first
+                    // launch, where the intro is the only chance to say what
+                    // this app does before a browser-looking page takes over.
+                    if (shell != null && shell.shouldShowIntro()) {
+                        showShell();
+                    } else {
+                        showWeb();
+                    }
                 }
                 // Ask for the library on every load: the page navigates after a
                 // course is created or deleted, and the shell's list has to

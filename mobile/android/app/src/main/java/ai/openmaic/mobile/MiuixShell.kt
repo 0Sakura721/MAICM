@@ -55,6 +55,9 @@ data class CourseRow(
     val meta: String,
 )
 
+/** Pseudo course id for the bundled tour; never sent to the server. */
+private const val BUILT_IN_COURSE_ID = "builtin:guide"
+
 /** One scene inside a course, from `GET /api/stages/{id}`. */
 data class SceneRow(
     val id: String,
@@ -113,6 +116,37 @@ class MiuixShellHost(context: Context) {
      */
     private var playingIndex by mutableStateOf<Int?>(null)
 
+    /** The tour that ships in the APK; null if the asset could not be read. */
+    private val builtIn: BuiltInCourse? = loadBuiltInCourse(context)
+
+    private val prefs = context.getSharedPreferences("maicm.shell", Context.MODE_PRIVATE)
+
+    /**
+     * First launch shows the intro. It is not a splash: the splash waits for
+     * the runtime, this explains what the runtime is for. Dismissed once, then
+     * never again — the app opens on the web home from then on.
+     */
+    private var showIntro by mutableStateOf(!prefs.getBoolean("introDone", false))
+
+    /** Read by the activity to decide which surface the first paint hands over to. */
+    fun shouldShowIntro(): Boolean = showIntro
+
+    private fun dismissIntro() {
+        if (!showIntro) return
+        showIntro = false
+        prefs.edit().putBoolean("introDone", true).apply()
+    }
+
+    private fun startTour() {
+        dismissIntro()
+        openBuiltInCourse()
+    }
+
+    private fun startApp() {
+        dismissIntro()
+        onOpenWeb?.run()
+    }
+
     /** Invoked when the user asks for the web surface. Set by the activity. */
     var onOpenWeb: Runnable? = null
 
@@ -135,6 +169,11 @@ class MiuixShellHost(context: Context) {
                 scenesLoaded = scenesLoaded,
                 scenesError = scenesError,
                 playingIndex = playingIndex,
+                showIntro = showIntro,
+                onTour = ::startTour,
+                onStart = ::startApp,
+                builtIn = builtIn,
+                onOpenBuiltIn = ::openBuiltInCourse,
                 onOpenWeb = { onOpenWeb?.run() },
                 onOpenCourse = ::openCourse,
                 onOpenScene = { sceneId -> openScene(sceneId) },
@@ -232,6 +271,22 @@ class MiuixShellHost(context: Context) {
         scenesLoaded = false
         scenesError = null
         onRequestCourse?.onCourse(courseId)
+    }
+
+    /**
+     * Open the bundled tour.
+     *
+     * Deliberately bypasses [openCourse]: there is no document to fetch, and the
+     * scene rows already carry their parsed slides.
+     */
+    private fun openBuiltInCourse() {
+        val course = builtIn ?: return
+        playingIndex = null
+        openCourseId = BUILT_IN_COURSE_ID
+        openCourseTitle = course.title
+        scenes = course.scenes
+        scenesLoaded = true
+        scenesError = null
     }
 
     private fun openScene(sceneId: String) {
@@ -400,6 +455,11 @@ private fun ShellContent(
     scenesLoaded: Boolean,
     scenesError: String?,
     playingIndex: Int?,
+    showIntro: Boolean,
+    onTour: () -> Unit,
+    onStart: () -> Unit,
+    builtIn: BuiltInCourse?,
+    onOpenBuiltIn: () -> Unit,
     onOpenWeb: () -> Unit,
     onOpenCourse: (String) -> Unit,
     onOpenScene: (String) -> Unit,
@@ -410,7 +470,9 @@ private fun ShellContent(
 ) {
     val colors = maicmColors()
     MiuixTheme(colors = colors) {
-        if (playingIndex != null) {
+        if (showIntro) {
+            IntroScreen(onTour = onTour, onStart = onStart)
+        } else if (playingIndex != null) {
             SlidePlayerScreen(
                 courseTitle = openCourseTitle,
                 scenes = scenes,
@@ -425,6 +487,8 @@ private fun ShellContent(
                 ready = ready,
                 courses = courses,
                 coursesLoaded = coursesLoaded,
+                builtIn = builtIn,
+                onOpenBuiltIn = onOpenBuiltIn,
                 onOpenWeb = onOpenWeb,
                 onOpenCourse = onOpenCourse,
             )
@@ -448,6 +512,8 @@ private fun HomeScaffold(
     ready: Boolean,
     courses: List<CourseRow>,
     coursesLoaded: Boolean,
+    builtIn: BuiltInCourse?,
+    onOpenBuiltIn: () -> Unit,
     onOpenWeb: () -> Unit,
     onOpenCourse: (String) -> Unit,
 ) {
@@ -465,6 +531,35 @@ private fun HomeScaffold(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { StatusCard(status = status, ready = ready) }
+
+            // The built-in tour comes before the user's own courses: it is what
+            // makes the app demonstrable on a fresh install, with no model
+            // configured and nothing generated yet.
+            if (builtIn != null) {
+                item {
+                    MaicmCard(onClick = onOpenBuiltIn) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = builtIn.title,
+                                style = MiuixTheme.textStyles.headline1,
+                                color = colors.onSurface,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = "内置",
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = colors.primary,
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "${builtIn.scenes.size} 个场景 · 无需联网 · 原生渲染",
+                            style = MiuixTheme.textStyles.body1,
+                            color = colors.onSurfaceVariantSummary,
+                        )
+                    }
+                }
+            }
 
             item {
                 Text(

@@ -10,10 +10,13 @@ import org.json.JSONObject
  * second of waiting: the demo *is* the product's own guided tour, rendered by
  * the same native player as any other slide.
  *
- * Only slide scenes are kept. The original tour also has an interactive scene
- * and a quiz — both of which route to the web surface, and there is no web
- * copy of a course that was never written to the database. Dropping them
- * leaves a demo with no dead ends, which matters more here than completeness.
+ * Only slide scenes are kept. The bundled file has slide scenes only, and this
+ * loader enforces that rather than trusting it: the tour's whole reason to
+ * exist is to be demonstrable on a fresh install — no model, no network — so a
+ * scene whose rendering needed either would turn the demo's last page into a
+ * dead end. A quiz is the case that matters: the native quiz screen grades
+ * choice questions locally, but a short answer is scored by the classroom model
+ * through `POST /api/quiz-grade`.
  */
 data class BuiltInCourse(
     val title: String,
@@ -40,6 +43,7 @@ fun loadBuiltInCourse(context: Context): BuiltInCourse? = runCatching {
                 index = scenes.size + 1,
                 kind = "slide",
                 slide = slide,
+                quiz = null,
             ),
         )
     }

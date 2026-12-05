@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -21,16 +22,18 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * A slide, drawn entirely on the device.
+ * One scene, drawn entirely on the device.
  *
  * This screen exists to replace a WebView load with a Compose frame: the scene
- * list is already parsed (see [SceneRow.slide]), so opening a slide costs a
- * recomposition rather than a network round trip through the classroom route.
+ * list is already parsed (see [SceneRow.slide] and [SceneRow.quiz]), so opening
+ * a scene costs a recomposition rather than a network round trip through the
+ * classroom route.
  *
- * The chrome mirrors the web player's native bars — back, course name, `3 / 12`
- * on top; previous, scene title, next at the bottom — because the two players
- * sit in the same navigation stack and must not change shape as you cross from
- * one to the other.
+ * Despite the file name it draws both native kinds. A slide is a canvas; a quiz
+ * is a form. They share this screen because they share the chrome — back, course
+ * name, `3 / 12` on top; previous, scene title, next at the bottom — and the two
+ * players sit in the same navigation stack, so crossing from a slide to a quiz
+ * must not change the frame around them.
  */
 @Composable
 internal fun SlidePlayerScreen(
@@ -75,11 +78,23 @@ internal fun SlidePlayerScreen(
             contentAlignment = Alignment.Center,
         ) {
             val slide = scene?.slide
+            val quiz = scene?.quiz
             if (slide != null) {
                 SlideCanvasView(
                     canvas = slide,
                     modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 10.dp),
                 )
+            } else if (quiz != null) {
+                // Keyed by scene id: moving from one quiz to the next must
+                // start that quiz, not carry the previous one's answers and
+                // report into it — the composer keeps state by position, and
+                // this screen's scene slot is one position for every scene.
+                key(scene.id) {
+                    QuizScreen(
+                        quiz = quiz,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             } else {
                 Text(
                     text = "这个场景需要网页版",

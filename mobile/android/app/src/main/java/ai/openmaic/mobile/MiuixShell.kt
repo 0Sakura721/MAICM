@@ -67,12 +67,23 @@ data class SceneRow(
     /**
      * The parsed slide, when this build can draw the scene itself.
      *
-     * Null means "hand it to the web surface": a quiz needs its interaction
-     * model, an interactive scene is an iframe by definition, and a slide this
-     * parser could not read must not be shown as a blank page.
+     * Null means this is not a slide, or its content could not be read — a
+     * slide this parser could not understand must not be shown as a blank page.
      */
     val slide: SlideCanvas?,
-)
+    /**
+     * The parsed quiz, when this build can draw the scene itself.
+     *
+     * Both fields can be null at once, and that is the case that still routes
+     * to the web surface: an interactive scene is an iframe by definition, a
+     * PBL scene needs the workbench, and a quiz whose questions failed to parse
+     * would open an empty screen.
+     */
+    val quiz: Quiz? = null,
+) {
+    /** Whether the native player can draw this scene without the WebView. */
+    val isNative: Boolean get() = slide != null || quiz != null
+}
 
 /** Java-friendly callbacks; the activity owns the network and the WebView. */
 fun interface CourseListener {
@@ -292,16 +303,17 @@ class MiuixShellHost(context: Context) {
     private fun openScene(sceneId: String) {
         val courseId = openCourseId ?: return
         val index = scenes.indexOfFirst { it.id == sceneId }
-        if (index >= 0 && scenes[index].slide != null) {
-            // A slide is data, not markup. Drawing it here is the difference
-            // between an app and a browser: no WebView, no page load, and the
-            // scene switches at Compose's speed rather than the network's.
+        if (index >= 0 && scenes[index].isNative) {
+            // A slide and a quiz are both data, not markup. Drawing them here is
+            // the difference between an app and a browser: no WebView, no page
+            // load, and the scene switches at Compose's speed rather than the
+            // network's.
             playingIndex = index
             return
         }
         // A scene this build cannot draw goes to the web surface, and the
         // native player closes: leaving it set would make the next return to
-        // the shell land on a slide the user has already left.
+        // the shell land on a scene the user has already left.
         playingIndex = null
         onOpenScene?.onScene(courseId, sceneId)
     }
@@ -374,6 +386,11 @@ private fun parseCourseDetail(json: String): Pair<String, List<SceneRow>> = try 
                 kind = scene.optString("type"),
                 slide = if (scene.optString("type") == "slide") {
                     parseSlideContent(scene.optJSONObject("content"))
+                } else {
+                    null
+                },
+                quiz = if (scene.optString("type") == "quiz") {
+                    parseQuizContent(scene.optJSONObject("content"))
                 } else {
                     null
                 },

@@ -52,13 +52,20 @@ describe('EmbedBridge', () => {
   it('registers the commands and reports the visible scene', () => {
     const onScene = vi.fn();
     window.__maicmNative = { onScene };
-    const commands: EmbedCommands = { next: vi.fn(), prev: vi.fn(), go: vi.fn() };
+    const commands: EmbedCommands = {
+      next: vi.fn(),
+      prev: vi.fn(),
+      go: vi.fn(),
+      togglePlay: vi.fn(),
+    };
     const state: EmbedSceneState = {
       index: 1,
       total: 3,
       title: '第二幕',
       canPrev: true,
       canNext: true,
+      playing: true,
+      canPlay: true,
     };
 
     act(() => {
@@ -68,6 +75,7 @@ describe('EmbedBridge', () => {
     expect(window.__maicm?.next).toBe(commands.next);
     expect(window.__maicm?.prev).toBe(commands.prev);
     expect(window.__maicm?.go).toBe(commands.go);
+    expect(window.__maicm?.togglePlay).toBe(commands.togglePlay);
     expect(onScene).toHaveBeenCalledTimes(1);
     expect(JSON.parse(onScene.mock.calls[0][0])).toEqual(state);
   });
@@ -75,13 +83,20 @@ describe('EmbedBridge', () => {
   it('reports again when the scene changes', () => {
     const onScene = vi.fn();
     window.__maicmNative = { onScene };
-    const commands: EmbedCommands = { next: vi.fn(), prev: vi.fn(), go: vi.fn() };
+    const commands: EmbedCommands = {
+      next: vi.fn(),
+      prev: vi.fn(),
+      go: vi.fn(),
+      togglePlay: vi.fn(),
+    };
     const first: EmbedSceneState = {
       index: 0,
       total: 2,
       title: 'A',
       canPrev: false,
       canNext: true,
+      playing: false,
+      canPlay: true,
     };
 
     act(() => {
@@ -90,7 +105,15 @@ describe('EmbedBridge', () => {
     act(() => {
       root.render(
         createElement(EmbedBridge, {
-          state: { index: 1, total: 2, title: 'B', canPrev: true, canNext: false },
+          state: {
+            index: 1,
+            total: 2,
+            title: 'B',
+            canPrev: true,
+            canNext: false,
+            playing: true,
+            canPlay: true,
+          },
           commands,
         }),
       );
@@ -100,14 +123,88 @@ describe('EmbedBridge', () => {
     expect(JSON.parse(onScene.mock.calls[1][0])).toMatchObject({ index: 1, title: 'B' });
   });
 
-  it('writes nothing when no native host is attached', () => {
-    const commands: EmbedCommands = { next: vi.fn(), prev: vi.fn(), go: vi.fn() };
+  it('carries the transport so the native bar can re-host play/pause', () => {
+    // `?embed=1` hides `.mobile-canvas-chrome` by CSS, and that strip is where
+    // the web play button lives. If `playing` / `canPlay` stopped being
+    // reported, the native bar would have nothing to draw and a slide started
+    // from it could never be paused again — the exact defect this field pair
+    // exists to fix.
+    const onScene = vi.fn();
+    window.__maicmNative = { onScene };
+    const commands: EmbedCommands = {
+      next: vi.fn(),
+      prev: vi.fn(),
+      go: vi.fn(),
+      togglePlay: vi.fn(),
+    };
+    const playing: EmbedSceneState = {
+      index: 0,
+      total: 1,
+      title: 'A',
+      canPrev: false,
+      canNext: false,
+      playing: true,
+      canPlay: true,
+    };
+
+    act(() => {
+      root.render(createElement(EmbedBridge, { state: playing, commands }));
+    });
+    act(() => {
+      root.render(
+        createElement(EmbedBridge, {
+          state: { ...playing, playing: false },
+          commands,
+        }),
+      );
+    });
+
+    expect(JSON.parse(onScene.mock.calls[0][0])).toMatchObject({ playing: true, canPlay: true });
+    // A pause is a state change even though the scene did not move: the button
+    // glyph has to follow it.
+    expect(JSON.parse(onScene.mock.calls[1][0])).toMatchObject({ playing: false, canPlay: true });
+  });
+
+  it('exposes togglePlay alongside the navigation commands', () => {
+    const commands: EmbedCommands = {
+      next: vi.fn(),
+      prev: vi.fn(),
+      go: vi.fn(),
+      togglePlay: vi.fn(),
+    };
     const state: EmbedSceneState = {
       index: 0,
       total: 1,
       title: 'A',
       canPrev: false,
       canNext: false,
+      playing: false,
+      canPlay: true,
+    };
+
+    act(() => {
+      root.render(createElement(EmbedBridge, { state, commands }));
+    });
+
+    window.__maicm?.togglePlay();
+    expect(commands.togglePlay).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes nothing when no native host is attached', () => {
+    const commands: EmbedCommands = {
+      next: vi.fn(),
+      prev: vi.fn(),
+      go: vi.fn(),
+      togglePlay: vi.fn(),
+    };
+    const state: EmbedSceneState = {
+      index: 0,
+      total: 1,
+      title: 'A',
+      canPrev: false,
+      canNext: false,
+      playing: false,
+      canPlay: false,
     };
 
     // A browser tab opening `?embed=1` directly: the page must still render.
@@ -120,13 +217,20 @@ describe('EmbedBridge', () => {
   });
 
   it('removes the global on unmount', () => {
-    const commands: EmbedCommands = { next: vi.fn(), prev: vi.fn(), go: vi.fn() };
+    const commands: EmbedCommands = {
+      next: vi.fn(),
+      prev: vi.fn(),
+      go: vi.fn(),
+      togglePlay: vi.fn(),
+    };
     const state: EmbedSceneState = {
       index: 0,
       total: 1,
       title: 'A',
       canPrev: false,
       canNext: false,
+      playing: false,
+      canPlay: false,
     };
 
     act(() => {

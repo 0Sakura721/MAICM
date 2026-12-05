@@ -1527,11 +1527,32 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
           const target = scenes[index];
           if (target) void gatedSceneSwitch(target.id);
         },
+        // Not a second transport: `handlePlayPause` is the handler the hidden
+        // mobile play button calls, so pause/resume/start all keep the lecture
+        // buffer and the resume position in sync exactly as before.
+        togglePlay: () => void handlePlayPause(),
       }),
-      [handleNextScene, handlePreviousScene, gatedSceneSwitch, scenes],
+      [handleNextScene, handlePreviousScene, gatedSceneSwitch, scenes, handlePlayPause],
     );
+    // A live or streaming session has no transport: the roundtable is driving
+    // the canvas, so a pause button would fight it. One binding, because both
+    // CanvasArea (`isLiveSession`) and the native bar (`canPlay`) have to agree
+    // on it or the hidden web button and the native one disagree on the same
+    // scene.
+    const isLiveSession =
+      chatIsStreaming ||
+      chatIsSoftClosing ||
+      isTopicPending ||
+      engineMode === 'live' ||
+      !!chatSessionType;
     // What the host's top and bottom bars display. Reported on change rather
     // than polled, so the native chrome follows the page frame for frame.
+    //
+    // `playing` / `canPlay` carry the transport that `?embed=1` hides with the
+    // rest of `.mobile-canvas-chrome`: the native bar re-hosts that one button
+    // (see PlayerChrome.kt) instead of the CSS un-hiding a strip of dead
+    // chrome. `canPlay` mirrors the conditions the hidden button itself is
+    // rendered under, so the two can never disagree.
     const embedState = useMemo<EmbedSceneState>(
       () => ({
         index: Math.max(0, currentSceneIndex),
@@ -1539,8 +1560,23 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
         title: currentScene?.title ?? '',
         canPrev: currentSceneIndex > 0,
         canNext: currentSceneIndex >= 0 && currentSceneIndex < totalScenesCount - 1,
+        playing: engineMode === 'playing' || engineMode === 'live',
+        canPlay:
+          mode === 'playback' &&
+          !whiteboardOpen &&
+          currentScene?.type === 'slide' &&
+          !isLiveSession,
       }),
-      [currentSceneIndex, totalScenesCount, currentScene?.title],
+      [
+        currentSceneIndex,
+        totalScenesCount,
+        currentScene?.title,
+        currentScene?.type,
+        engineMode,
+        mode,
+        whiteboardOpen,
+        isLiveSession,
+      ],
     );
     const showElementReference = coursewareReferenceEnabled && mode === 'playback';
     const canPickSlideElement = Boolean(
@@ -2118,13 +2154,7 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
               scenesCount={totalScenesCount}
               mode={mode}
               engineState={canvasEngineState}
-              isLiveSession={
-                chatIsStreaming ||
-                chatIsSoftClosing ||
-                isTopicPending ||
-                engineMode === 'live' ||
-                !!chatSessionType
-              }
+              isLiveSession={isLiveSession}
               isSoftClosing={chatIsSoftClosing}
               softCloseDeadline={softCloseDeadline}
               whiteboardOpen={whiteboardOpen}

@@ -216,6 +216,7 @@ public class MainActivity extends ComponentActivity {
         playerChrome.setOnBack(this::exitPlayer);
         playerChrome.setOnPrev(() -> dispatchPlayerCommand("prev"));
         playerChrome.setOnNext(() -> dispatchPlayerCommand("next"));
+        playerChrome.setOnTogglePlay(() -> dispatchPlayerCommand("togglePlay"));
         playerChrome.setVisible(false);
         root.addView(playerChrome.getTopBar(), new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -771,13 +772,14 @@ public class MainActivity extends ComponentActivity {
         }
 
         /**
-         * `{ index, total, title, canPrev, canNext }` from the embedded
-         * classroom (components/classroom/embed-bridge.tsx).
+         * `{ index, total, title, canPrev, canNext, playing, canPlay }` from the
+         * embedded classroom (components/classroom/embed-bridge.tsx).
          *
          * The player chrome never reads the course document itself: the page
-         * already knows which scene is up and whether another one exists, and
-         * re-deriving that here would mean two sources of truth for one
-         * counter.
+         * already knows which scene is up, whether another one exists and
+         * whether the engine is running, and re-deriving that here would mean
+         * two sources of truth for one counter — and, for `playing`, a button
+         * whose glyph disagreed with the canvas.
          */
         @JavascriptInterface
         public void onScene(String json) {

@@ -25,6 +25,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,11 +44,18 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * and bottom edges, with nothing in between — the WebView is inset to sit
  * exactly in that gap, so a tap in the middle reaches the scene itself.
  *
- * Everything shown here comes from the page. The scene counter and the
- * prev/next availability are reported by `EmbedBridge` (which the page runs
- * when `?embed=1`), because the native side never loads the course document —
- * it only maps what the classroom already knows. The buttons call back into
- * the same `gatedSceneSwitch` the page's own controls use.
+ * Everything shown here comes from the page. The scene counter, the prev/next
+ * availability and the transport state are reported by `EmbedBridge` (which the
+ * page runs when `?embed=1`), because the native side never loads the course
+ * document — it only maps what the classroom already knows. The buttons call
+ * back into the same `gatedSceneSwitch` / `handlePlayPause` the page's own
+ * controls use.
+ *
+ * The play/pause button lives here rather than in the page because `?embed=1`
+ * hides `.mobile-canvas-chrome` by CSS, and that strip is where the web one
+ * lives. Without this button a slide started from here can never be paused
+ * again. Re-hosting the single control is the trade: un-hiding the strip would
+ * bring back the double chrome the embed mode exists to remove.
  */
 class PlayerChromeHost(context: Context) {
 
@@ -56,11 +65,14 @@ class PlayerChromeHost(context: Context) {
     private var total by mutableStateOf(0)
     private var canPrev by mutableStateOf(false)
     private var canNext by mutableStateOf(false)
+    private var playing by mutableStateOf(false)
+    private var canPlay by mutableStateOf(false)
 
     /** Invoked by the top bar's back arrow: leave the player, keep the course. */
     var onBack: Runnable? = null
     var onPrev: Runnable? = null
     var onNext: Runnable? = null
+    var onTogglePlay: Runnable? = null
 
     /**
      * Heights in dp, including the 1dp divider, so the activity insets the
@@ -92,8 +104,11 @@ class PlayerChromeHost(context: Context) {
                     sceneTitle = sceneTitle,
                     canPrev = canPrev,
                     canNext = canNext,
+                    canPlay = canPlay,
+                    playing = playing,
                     onPrev = { onPrev?.run() },
                     onNext = { onNext?.run() },
+                    onTogglePlay = { onTogglePlay?.run() },
                 )
             }
         }
@@ -105,7 +120,8 @@ class PlayerChromeHost(context: Context) {
     }
 
     /**
-     * Receive `{ index, total, title, canPrev, canNext }` from `EmbedBridge`.
+     * Receive `{ index, total, title, canPrev, canNext, playing, canPlay }` from
+     * `EmbedBridge`.
      *
      * Called on the UI thread by the activity. A malformed report is dropped:
      * this runs while the user is navigating, and an exception here would take
@@ -120,6 +136,8 @@ class PlayerChromeHost(context: Context) {
             total = obj.optInt("total", 0)
             canPrev = obj.optBoolean("canPrev", false)
             canNext = obj.optBoolean("canNext", false)
+            playing = obj.optBoolean("playing", false)
+            canPlay = obj.optBoolean("canPlay", false)
         } catch (_: Exception) {
             // Ignored on purpose.
         }
@@ -133,6 +151,10 @@ class PlayerChromeHost(context: Context) {
         total = 0
         canPrev = false
         canNext = false
+        // Nothing is running until the page says so; a stale `playing` here
+        // would draw a pause glyph over a scene that has not started.
+        playing = false
+        canPlay = false
     }
 
     fun setVisible(visible: Boolean) {
@@ -180,8 +202,11 @@ private fun PlayerBottomBar(
     sceneTitle: String,
     canPrev: Boolean,
     canNext: Boolean,
+    canPlay: Boolean,
+    playing: Boolean,
     onPrev: () -> Unit,
     onNext: () -> Unit,
+    onTogglePlay: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth().background(Color.White)) {
         Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(PlayerDivider))
@@ -199,7 +224,62 @@ private fun PlayerBottomBar(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
             )
+            // The transport `?embed=1` hides with the rest of the web control
+            // strip, re-hosted here.
+            //
+            // Rendered even when the scene has no transport, disabled rather
+            // than removed: a slot that appears only on slides would shift the
+            // title and the right chevron every time the user turns a page, and
+            // the disabled tint is already this bar's way of saying "not here".
+            PlayPauseTarget(
+                enabled = canPlay,
+                playing = playing,
+                onClick = onTogglePlay,
+            )
             ChevronTarget(pointsLeft = false, enabled = canNext, onClick = onNext)
+        }
+    }
+}
+
+/**
+ * Play / pause, drawn rather than imported for the same reason as the chevrons.
+ *
+ * The glyph follows `playing` from the page rather than a local flag: the
+ * engine can stop on its own (end of scene, a live session taking over), and a
+ * button that trusted its own last tap would then claim the wrong state.
+ */
+@Composable
+private fun PlayPauseTarget(enabled: Boolean, playing: Boolean, onClick: () -> Unit) {
+    val tint = if (enabled) PlayerAccent else PlayerDisabled
+    Box(
+        modifier = Modifier
+            .size(56.dp)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.size(22.dp)) {
+            if (playing) {
+                val barWidth = size.width * 0.28f
+                val gap = size.width * 0.20f
+                drawRect(
+                    color = tint,
+                    topLeft = Offset(0f, 0f),
+                    size = Size(barWidth, size.height),
+                )
+                drawRect(
+                    color = tint,
+                    topLeft = Offset(barWidth + gap, 0f),
+                    size = Size(barWidth, size.height),
+                )
+            } else {
+                val path = Path().apply {
+                    moveTo(size.width * 0.22f, 0f)
+                    lineTo(size.width, size.height * 0.5f)
+                    lineTo(size.width * 0.22f, size.height)
+                    close()
+                }
+                drawPath(path = path, color = tint)
+            }
         }
     }
 }

@@ -4,9 +4,11 @@ import android.content.Context
 import android.text.format.DateUtils
 import android.view.View
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.json.JSONObject
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
@@ -169,6 +173,64 @@ private fun parseCourses(json: String): List<CourseRow> = try {
     emptyList()
 }
 
+/**
+ * The web app's own design tokens (`app/globals.css`), so the two surfaces do
+ * not look like two products: primary `#722ed1`, white cards on white separated
+ * by a 1px `#ebebeb` border, 12dp radius, muted text `#8e8e93`.
+ *
+ * Miuix's defaults are deliberately not used: its blue and its 16dp corners are
+ * the MIUI look, and the whole point of this screen is that it reads as the same
+ * app the WebView renders.
+ */
+private fun maicmColors() = lightColorScheme(
+    primary = Color(0xFF722ED1),
+    onPrimary = Color.White,
+    primaryVariant = Color(0xFF722ED1),
+    onPrimaryVariant = Color(0xFFE6D9FA),
+    background = Color.White,
+    onBackground = Color(0xFF252525),
+    onBackgroundVariant = Color(0xFF8E8E93),
+    surface = Color.White,
+    onSurface = Color(0xFF252525),
+    surfaceVariant = Color(0xFFF7F7F8),
+    surfaceContainer = Color.White,
+    onSurfaceContainer = Color(0xFF252525),
+    onSurfaceVariantSummary = Color(0xFF8E8E93),
+    onSurfaceVariantActions = Color(0xFF722ED1),
+    dividerLine = Color(0xFFEBEBEB),
+    outline = Color(0xFFEBEBEB),
+)
+
+/** The web's `--radius` is 0.625rem; Miuix's default is 16dp. */
+private val CardRadius = 12.dp
+
+/**
+ * A card that looks like the web's `.card`: white fill, 1px grey border, 12dp
+ * corners, 16dp of interior padding.
+ *
+ * Miuix's own defaults are a 16dp radius, a `surfaceContainer` fill and
+ * `InsideMargin = 0.dp` — that last one is why an unstyled card renders its
+ * content flush against the edge.
+ */
+@Composable
+private fun MaicmCard(
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .border(1.dp, colors.dividerLine, RoundedCornerShape(CardRadius)),
+        cornerRadius = CardRadius,
+        insideMargin = PaddingValues(16.dp),
+        colors = CardDefaults.defaultColors(color = Color.White, contentColor = colors.onSurface),
+        onClick = onClick,
+        content = content,
+    )
+}
+
 @Composable
 private fun MiuixHome(
     status: String,
@@ -178,13 +240,15 @@ private fun MiuixHome(
     onOpenWeb: () -> Unit,
     onOpenCourse: (String) -> Unit,
 ) {
-    val colors = lightColorScheme()
+    val colors = maicmColors()
 
     MiuixTheme(colors = colors) {
         Scaffold(
             topBar = {
                 SmallTopAppBar(
-                    title = "OpenMAIC",
+                    title = "MAICM",
+                    color = Color.White,
+                    titleColor = colors.onBackground,
                     actions = {
                         // A text action rather than a Button: Miuix buttons have
                         // a 48dp minimum height and would set the app bar's
@@ -225,7 +289,7 @@ private fun MiuixHome(
 
                 if (courses.isEmpty()) {
                     item {
-                        Card(modifier = Modifier.fillMaxWidth()) {
+                        MaicmCard {
                             Text(
                                 text = if (coursesLoaded) "还没有课程" else "正在读取课程…",
                                 style = MiuixTheme.textStyles.headline1,
@@ -270,7 +334,7 @@ private fun MiuixHome(
 @Composable
 private fun StatusCard(status: String, ready: Boolean) {
     val colors = MiuixTheme.colorScheme
-    Card(modifier = Modifier.fillMaxWidth()) {
+    MaicmCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Spacer(
                 modifier = Modifier
@@ -299,10 +363,7 @@ private fun StatusCard(status: String, ready: Boolean) {
 @Composable
 private fun CourseCard(course: CourseRow, onClick: () -> Unit) {
     val colors = MiuixTheme.colorScheme
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        onClick = onClick,
-    ) {
+    MaicmCard(onClick = onClick) {
         Text(
             text = course.title,
             style = MiuixTheme.textStyles.headline1,

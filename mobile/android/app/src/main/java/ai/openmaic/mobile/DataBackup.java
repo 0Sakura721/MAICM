@@ -55,7 +55,7 @@ final class DataBackup {
     /** A file name the user can recognise, with a sortable timestamp. */
     static String suggestedFileName() {
         String stamp = new SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(new Date());
-        return "OpenMAIC-backup-" + stamp + ".zip";
+        return "MAICM-backup-" + stamp + ".zip";
     }
 
     /**
@@ -96,7 +96,7 @@ final class DataBackup {
             // A manifest the restore path can sanity-check, and the user can
             // read with any unzip tool to see what the file is.
             zip.putNextEntry(new ZipEntry("MANIFEST.txt"));
-            String manifest = "OpenMAIC-M backup\n"
+            String manifest = "MAICM backup\n"
                     + "created=" + new SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.US).format(new Date()) + "\n"
                     + "entries=" + entries + "\n"
                     + "bytes=" + bytes + "\n";

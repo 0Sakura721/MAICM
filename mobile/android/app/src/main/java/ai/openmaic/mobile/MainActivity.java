@@ -203,7 +203,7 @@ public class MainActivity extends ComponentActivity {
         splashGroup.setPadding(dp(32), dp(32), dp(32), dp(32));
 
         TextView title = new TextView(this);
-        title.setText("OpenMAIC");
+        title.setText("MAICM");
         title.setTextSize(28);
         title.setTextColor(Color.rgb(17, 24, 39));
         title.setGravity(android.view.Gravity.CENTER);

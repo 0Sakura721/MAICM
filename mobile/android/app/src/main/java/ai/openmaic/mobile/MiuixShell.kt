@@ -169,6 +169,9 @@ class MiuixShellHost(context: Context) {
     }
 
     private fun startTour() {
+        // Guard first: if the guide asset is missing, stay on the intro
+        // instead of writing introDone and landing on an empty library.
+        if (builtIn == null) return
         dismissIntro()
         openBuiltInCourse()
     }
@@ -597,7 +600,7 @@ private fun ShellContent(
     val colors = maicmColors()
     MiuixTheme(colors = colors) {
         if (showIntro) {
-            IntroScreen(onTour = onTour, onStart = onStart)
+            IntroScreen(onTour = onTour, onStart = onStart, tourAvailable = builtIn != null)
         } else if (showReport) {
             LearningReportScreen(
                 courseTitle = openCourseTitle,

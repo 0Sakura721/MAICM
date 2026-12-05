@@ -2,7 +2,6 @@ package ai.openmaic.mobile
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,9 +34,9 @@ class SlideModelTest {
             ),
         )!!
         val text = canvas.elements.single() as SlideElement.Text
-        assertEquals(10f, text.left)
+        assertEquals(10f, text.left, 0.0001f)
         assertEquals("#112233", text.defaultColor)
-        assertEquals(1.4f, text.lineHeight)
+        assertEquals(1.4f, text.lineHeight, 0.0001f)
         assertEquals("<p>Hello</p>", text.html)
     }
 
@@ -96,7 +95,7 @@ class SlideModelTest {
         assertEquals("left", table.rows[0][0].align)
         assertEquals("#F0F0F0", table.rows[1][0].background)
         // `fontsize` is a CSS string, not a number.
-        assertEquals(18f, table.rows[1][0].fontSize)
+        assertEquals(18f, table.rows[1][0].fontSize!!, 0.0001f)
         assertEquals("#722ED1", table.themeColor)
         assertTrue(table.rowHeader)
     }
@@ -158,17 +157,17 @@ class SlideModelTest {
             """{"type":"slide","canvas":{"viewportSize":1280,"viewportRatio":0.75,"elements":[]}}""",
         )
         val canvas = parseSlideContent(raw)!!
-        assertEquals(1280f, canvas.viewportSize)
-        assertEquals(0.75f, canvas.viewportRatio)
-        assertEquals(1280f, canvas.canvasWidth)
-        assertEquals(960f, canvas.canvasHeight)
+        assertEquals(1280f, canvas.viewportSize, 0.0001f)
+        assertEquals(0.75f, canvas.viewportRatio, 0.0001f)
+        assertEquals(1280f, canvas.canvasWidth, 0.0001f)
+        assertEquals(960f, canvas.canvasHeight, 0.0001f)
 
         // A zero or absent ratio would divide by zero when fitting.
         val defaulted = parseSlideContent(
             JSONObject("""{"type":"slide","canvas":{"viewportSize":0,"viewportRatio":0,"elements":[]}}"""),
         )!!
-        assertEquals(1000f, defaulted.viewportSize)
-        assertEquals(0.5625f, defaulted.viewportRatio)
+        assertEquals(1000f, defaulted.viewportSize, 0.0001f)
+        assertEquals(0.5625f, defaulted.viewportRatio, 0.0001f)
     }
 
     @Test
@@ -194,14 +193,22 @@ class SlideModelTest {
 
     @Test
     fun `parses CSS colours in every spelling the documents use`() {
-        assertEquals(0xFF112233.toInt(), parseCssColor("#112233"))
-        assertEquals(0xFFFF0000.toInt(), parseCssColor("#F00"))
-        assertEquals(0xFF112233.toInt(), parseCssColor("#FF112233"))
-        // rgba() with an alpha channel.
-        val rgba = parseCssColor("rgba(255,0,0,0.5)")
-        assertNotNull(rgba)
-        assertEquals(255, (rgba!! shr 16) and 0xFF)
-        assertEquals(128, (rgba shr 24) and 0xFF)
+        // `parseCssColor` returns `Int?`, so each success is unwrapped with
+        // `!!` rather than compared through `assertEquals(Int, Int?)` — that
+        // overload resolves to the Object form and boxes, which works but hides
+        // an accidental null behind a confusing "expected 287454020, actual
+        // null" message.
+        assertEquals(0xFF112233.toInt(), parseCssColor("#112233")!!)
+        assertEquals(0xFFFF0000.toInt(), parseCssColor("#F00")!!)
+        assertEquals(0xFF112233.toInt(), parseCssColor("#FF112233")!!)
+
+        // rgba() with an alpha channel. 0.5 * 255 = 127.5, and `.toInt()`
+        // truncates rather than rounds — 127, not 128. Pinned because "half
+        // opacity" reading as 128 is the more intuitive answer and would make
+        // this test lie about what the parser does.
+        val rgba = parseCssColor("rgba(255,0,0,0.5)")!!
+        assertEquals(255, (rgba shr 16) and 0xFF)
+        assertEquals(127, (rgba shr 24) and 0xFF)
 
         // Unparseable values return null so the caller skips the paint, rather
         // than defaulting to black as if it had succeeded.

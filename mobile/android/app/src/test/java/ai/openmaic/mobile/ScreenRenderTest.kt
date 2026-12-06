@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -116,7 +117,10 @@ class ScreenRenderTest {
             }
         }
         compose.onNodeWithText("这门课看完了").assertIsDisplayed()
-        compose.onNodeWithText("1 / 1").assertIsDisplayed()
+        // The tile shows a percentage and, beneath it, the raw points. `1 / 1`
+        // alone is not a string this screen renders — the sub-line carries 分.
+        compose.onNodeWithText("100%").assertIsDisplayed()
+        compose.onNodeWithText("1 / 1 分").assertIsDisplayed()
     }
 
     @Test
@@ -187,21 +191,22 @@ class ScreenRenderTest {
     }
 
     @Test
-    fun `picking an option enables submit only once every question is answered`() {
+    fun `picking an option updates the answered counter`() {
+        // One question, not two: with two the label "选项 0" appears twice and the
+        // test has to pick a node by index, which makes a failure ambiguous
+        // between "the second question did not render" and "the counter did not
+        // move".
         compose.setContent {
             MiuixTheme(colors = maicmColors()) {
-                QuizScreen(quiz = quizOf(singleChoice("q1"), singleChoice("q2")))
+                QuizScreen(quiz = quizOf(singleChoice("q1")))
             }
         }
         compose.onNodeWithText("开始作答").performClick()
-        compose.onNodeWithText("0 / 2").assertIsDisplayed()
+        compose.onNodeWithText("0 / 1").assertIsDisplayed()
 
-        // Answer the first question: still one short. The option's label is
-        // inside a clickable row, so clicking the text reaches the handler.
-        compose.onNodeWithText("选项 0", useUnmergedTree = true)
-            .assertExists()
-        compose.onAllNodesWithText("选项 0")[0].performClick()
-        compose.onNodeWithText("1 / 2").assertIsDisplayed()
+        // The label sits inside a clickable row; the tap reaches the handler.
+        compose.onAllNodesWithText("选项 0").onFirst().performClick()
+        compose.onNodeWithText("1 / 1").assertIsDisplayed()
     }
 
     @Test
@@ -218,7 +223,7 @@ class ScreenRenderTest {
             }
         }
         compose.onNodeWithText("开始作答").performClick()
-        compose.onAllNodesWithText("选项 0")[0].performClick()
+        compose.onAllNodesWithText("选项 0").onFirst().performClick()
         compose.onNodeWithText("交卷").performClick()
 
         assertTrue("grading must report a result", reported != null)
@@ -241,7 +246,7 @@ class ScreenRenderTest {
         }
         compose.onNodeWithText("开始作答").performClick()
         // The last option is not the key.
-        compose.onAllNodesWithText("选项 2")[0].performClick()
+        compose.onAllNodesWithText("选项 2").onFirst().performClick()
         compose.onNodeWithText("交卷").performClick()
 
         assertEquals(0, reported!!.earned)
@@ -271,7 +276,11 @@ class ScreenRenderTest {
         }
         compose.onNodeWithText("开始作答").performClick()
         // Type an answer so the question counts as answered and submit enables.
-        compose.onNode(hasSetTextAction()).performTextInput("我的回答")
+        // `performTextInput` needs the field focused first; on a real device the
+        // tap does that, and the test has to do it explicitly.
+        val field = compose.onNode(hasSetTextAction())
+        field.performClick()
+        field.performTextInput("我的回答")
         compose.onNodeWithText("交卷").performClick()
 
         val result = reported!!
@@ -279,6 +288,7 @@ class ScreenRenderTest {
         assertEquals("and is worth nothing, so the banner divides by zero", 0, result.totalPoints)
         assertEquals("but it is not marked wrong", 1, result.pendingCount)
         // Which is what the banner says, instead of an arithmetically correct "0 / 0".
+        compose.onNodeWithText("测验报告").assertIsDisplayed()
         compose.onNodeWithText("全部待批改").assertIsDisplayed()
     }
 }

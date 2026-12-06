@@ -2,7 +2,6 @@ package ai.openmaic.mobile
 
 import org.json.JSONArray
 import org.json.JSONObject
-import kotlin.math.max
 import kotlin.math.min
 
 /**
@@ -560,8 +559,3 @@ internal fun fitScale(availableWidth: Float, availableHeight: Float, canvas: Sli
     val scale = min(availableWidth / canvas.canvasWidth, availableHeight / canvas.canvasHeight)
     return if (scale.isFinite() && scale > 0f) scale else 0f
 }
-
-/** Largest element edge, for progress/debug surfaces only. */
-@Suppress("unused")
-internal fun SlideCanvas.largestElementEdge(): Float =
-    elements.maxOfOrNull { max(it.width, it.height) } ?: 0f

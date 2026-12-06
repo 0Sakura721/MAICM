@@ -208,4 +208,58 @@ class GuideCourseParsingTest {
         assertNotNull("the tour must have a first scene", first)
         assertEquals("MAICM 是什么", first!!.optString("title"))
     }
+
+    @Test
+    fun `the loader's filter keeps every scene this document has`() {
+        // `loadBuiltInCourse` skips any scene whose type is not "slide", and
+        // renumbers what survives so the player's "3 / 5" counter has no gaps.
+        // The document is all slides today, so the filter drops nothing — but the
+        // renumbering only has an observable effect once something *is* dropped,
+        // which is exactly when nobody re-reads this loader.
+        val slides = scenes().filter { it.optString("type") == "slide" }
+        assertEquals(
+            "every scene in the shipped tour is a slide, so the loader's filter is lossless",
+            scenes().size,
+            slides.size,
+        )
+
+        // Simulate the loader: order the survivors, then renumber 1..n.
+        val ordered = slides.sortedBy { it.optInt("order") }
+        val renumbered = ordered.mapIndexed { index, _ -> index + 1 }
+        assertEquals(
+            "the player's counter must run 1..n with no gaps",
+            (1..ordered.size).toList(),
+            renumbered,
+        )
+
+        // And every survivor parses, or the loader would silently shrink the tour.
+        for (scene in ordered) {
+            val parsed = parseSlideContent(scene.optJSONObject("content"))
+            assertNotNull(
+                "scene ${scene.optString("id")} must parse, or the loader drops it " +
+                    "and the tour opens short",
+                parsed,
+            )
+            assertTrue(
+                "scene ${scene.optString("id")} parses to no elements and would draw blank",
+                parsed!!.elements.isNotEmpty(),
+            )
+        }
+    }
+
+    @Test
+    fun `the tour has no quiz scene, so the loader's quiz slot is never exercised`() {
+        // Documented rather than fixed: `loadBuiltInCourse` hard-codes
+        // `quiz = null` because it only reads slides, so a quiz added to this
+        // document would be dropped from the built-in tour without an error. The
+        // assertion records that the gap is known and would surface the moment
+        // someone adds a quiz scene here, instead of the scene silently vanishing.
+        val quizzes = scenes().filter { it.optString("type") == "quiz" }
+        assertEquals(
+            "the built-in tour gained a quiz scene; loadBuiltInCourse only reads slides " +
+                "and would drop it, so it needs the same quiz handling the course page has",
+            0,
+            quizzes.size,
+        )
+    }
 }

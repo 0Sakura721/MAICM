@@ -185,7 +185,7 @@ class SlideLayoutTest {
         // *some* pixels. Below ~4px it is a smear rather than text.
         assertTrue(
             "the smallest text renders at ${smallest}px on a 360dp phone, which is " +
-                'illegible; the slide would read as a page of grey blocks',
+                "illegible; the slide would read as a page of grey blocks",
             smallest >= 4f,
         )
     }

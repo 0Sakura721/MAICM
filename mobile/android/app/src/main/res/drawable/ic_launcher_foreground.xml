@@ -10,8 +10,11 @@
      shape its own contrast, so it holds up on either background without needing
      to know which one it is on.
 
-     The vertex positions match `MaicmMark` in IntroScreen.kt: a hexagon of
-     radius 26 around (54,54), with the three spokes meeting at the centre. -->
+     The vertex positions describe a hexagon of radius 30.02 around (54,54) —
+     the same cube `MaicmMark` draws in IntroScreen.kt, scaled to the launcher's
+     108dp canvas. Every stroked path stays inside the 33-unit safe circle, which
+     is the only area an adaptive icon is guaranteed to keep under any mask
+     (checked by `IconGeometryTest`). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -24,11 +27,15 @@
         android:pathData="M54,24 L80,39 L80,69 L54,84 L28,69 L28,39 Z"
         android:fillColor="#FFFFFF"
         android:fillAlpha="0.22" />
-    <!-- Outer edges. 6.4 at 108 is the same ratio as MaicmMark's stroke. -->
+    <!-- Outer edges. 5.9 rather than 6.4: the hexagon's vertices sit 30.02 from
+         the centre, and a stroke is centred on the path, so 6.4 reached 33.22 —
+         0.22 outside the 33-unit circle every launcher mask guarantees. On a mask
+         that clips to that circle the vertex tips were filed off. 5.9 reaches
+         32.97, inside it with a hair to spare. -->
     <path
         android:pathData="M54,24 L80,39 L80,69 L54,84 L28,69 L28,39 Z"
         android:strokeColor="#FFFFFF"
-        android:strokeWidth="6.4"
+        android:strokeWidth="5.9"
         android:strokeLineJoin="round"
         android:fillColor="@android:color/transparent" />
     <!-- The three spokes that make it read as a cube rather than a hexagon. -->

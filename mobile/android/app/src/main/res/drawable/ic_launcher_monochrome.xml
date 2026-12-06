@@ -1,32 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The monochrome layer for Android 13+ themed icons.
 
-     Themed icons ignore the coloured background and tint a single silhouette with
-     the user's chosen palette, so this layer must be the *shape alone* — no
-     background, no fills that depend on the tile, and no translucent strokes
-     (the system applies its own alpha). A white silhouette works because the
-     launcher discards this colour and replaces it with the theme colour; what
-     matters is the coverage.
+     A themed icon has its colour discarded and its *alpha channel* used as the
+     silhouette, then tinted with the user's palette. Two consequences shape this
+     file:
 
-     Without this layer the launcher synthesises one from the foreground drawable.
-     For a mark made of thin strokes on a transparent interior that synthesis
-     produces a faint, broken outline, which is the "unclear in dark mode" case:
-     the tile goes dark, the synthesised silhouette all but disappears. -->
+     1. Nothing can be "painted over" to carve an edge. A dark stroke is still
+        an opaque stroke, so it joins the silhouette at full strength — the
+        previous version drew black interior lines expecting them to cut, and
+        instead produced a solid hexagon with no structure at all.
+
+     2. The interior edges have to be genuine holes. They are drawn as separate
+        subpaths wound the same way as the outline and filled with
+        `evenOdd`, which subtracts them: a shape inside a shape is a hole under
+        that rule regardless of path direction.
+
+     Geometry: the same hexagon as the foreground (radius 30.02 around 54,54)
+     inset clear of the 33-unit safe circle, with three spokes 2.2 wide running
+     from the centre to alternate vertices. The gaps between them read as the
+     cube's three visible faces once the tile is tinted -- which is the whole
+     point of a themed icon: it must be recognisable as a silhouette. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Solid body: themed icons need area, not lines. Same hexagon as the
-         foreground, filled rather than stroked. -->
+
+    <!-- One path, two kinds of subpath, filled with evenOdd so the inner ones
+         subtract. `fillType` is declared once on the path: with evenOdd, every
+         enclosed subpath becomes a hole regardless of winding, which is exactly
+         what is wanted here and does not depend on getting the direction right.
+
+         The spoke coordinates are generated, not eyeballed
+         (`tools/gen-monochrome-path.mjs`): each quad is 2.2 wide, runs from the
+         centre to 1 unit short of its vertex, and is centred on the line to that
+         vertex. The inset keeps the hole from touching the rim, which under
+         evenOdd would open the outline there. -->
     <path
-        android:pathData="M54,24 L80,39 L80,69 L54,84 L28,69 L28,39 Z"
-        android:fillColor="#FFFFFF" />
-    <!-- The cube's interior edges, cut back out of the silhouette. -->
-    <path
-        android:pathData="M54,54 L54,24 M54,54 L80,69 M54,54 L28,69"
-        android:strokeColor="#000000"
-        android:strokeWidth="4.4"
-        android:strokeLineCap="round"
-        android:fillColor="@android:color/transparent" />
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="
+            M54,24 L80,39 L80,69 L54,84 L28,69 L28,39 Z
+            M55.1,54 L55.1,25 L52.9,25 L52.9,54 Z
+            M53.45,54.95 L78.58,69.45 L79.68,67.55 L54.55,53.05 Z
+            M53.45,53.05 L28.32,67.55 L29.42,69.45 L54.55,54.95 Z" />
 </vector>

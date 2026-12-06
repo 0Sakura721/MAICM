@@ -117,9 +117,10 @@ class ScreenRenderTest {
             }
         }
         compose.onNodeWithText("这门课看完了").assertIsDisplayed()
-        // The tile shows a percentage and, beneath it, the raw points. `1 / 1`
-        // alone is not a string this screen renders — the sub-line carries 分.
-        compose.onNodeWithText("100%").assertIsDisplayed()
+        // `100%` appears twice on a finished course — once inside the progress
+        // ring, once as the quiz score — so the query has to expect a
+        // collection rather than a single node.
+        compose.onAllNodesWithText("100%").onFirst().assertIsDisplayed()
         compose.onNodeWithText("1 / 1 分").assertIsDisplayed()
     }
 
@@ -287,8 +288,13 @@ class ScreenRenderTest {
         assertEquals("a short answer earns nothing", 0, result.earned)
         assertEquals("and is worth nothing, so the banner divides by zero", 0, result.totalPoints)
         assertEquals("but it is not marked wrong", 1, result.pendingCount)
-        // Which is what the banner says, instead of an arithmetically correct "0 / 0".
+        // The banner says how many are waiting. "全部待批改" is the wording when
+        // *every* question is pending, which is a different case from this one:
+        // here it has one pending and no score, so it reads "1 题待批改".
         compose.onNodeWithText("测验报告").assertIsDisplayed()
-        compose.onNodeWithText("全部待批改").assertIsDisplayed()
+        compose.onNodeWithText("1 题待批改").assertIsDisplayed()
+        // And no score line, because there is nothing to score: the "0 / 0" that
+        // would be arithmetically correct is exactly what this design avoids.
+        compose.onAllNodesWithText("0 / 0").assertCountEquals(0)
     }
 }

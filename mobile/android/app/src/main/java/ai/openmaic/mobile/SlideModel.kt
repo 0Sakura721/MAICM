@@ -540,11 +540,25 @@ fun parseCssColor(value: String?): Int? {
     return null
 }
 
-/** Fit a document-sized box into the available space, centred, no crop. */
+/**
+ * Fit a document-sized box into the available space, centred, no crop.
+ *
+ * Returns 0 when there is nothing sensible to fit — no space, or a document with
+ * no extent. Both callers treat 0 as "draw nothing", which is the right outcome;
+ * returning `Infinity` for a zero-width document would instead scale every
+ * element to an infinite offset and paint garbage that a `fillMaxSize` box cannot
+ * clip away.
+ *
+ * The parser normalises `viewportSize` and `viewportRatio` so this should not
+ * arise from a parsed document, but a `SlideCanvas` can also be constructed
+ * directly (tests, previews), and a renderer that divides by its own input needs
+ * a guard of its own rather than a promise from its caller.
+ */
 internal fun fitScale(availableWidth: Float, availableHeight: Float, canvas: SlideCanvas): Float {
     if (availableWidth <= 0f || availableHeight <= 0f) return 0f
-    return min(availableWidth / canvas.canvasWidth, availableHeight / canvas.canvasHeight)
-        .coerceAtLeast(0f)
+    if (canvas.canvasWidth <= 0f || canvas.canvasHeight <= 0f) return 0f
+    val scale = min(availableWidth / canvas.canvasWidth, availableHeight / canvas.canvasHeight)
+    return if (scale.isFinite() && scale > 0f) scale else 0f
 }
 
 /** Largest element edge, for progress/debug surfaces only. */

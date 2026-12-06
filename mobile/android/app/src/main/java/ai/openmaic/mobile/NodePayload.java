@@ -31,7 +31,7 @@ import java.util.zip.ZipInputStream;
  */
 final class NodePayload {
 
-    private static final String TAG = "OpenMAICNode";
+    private static final String TAG = "MAICMNode";
 
     /** Where the payload is unpacked, under filesDir. */
     static final String PAYLOAD_DIR = "payload";

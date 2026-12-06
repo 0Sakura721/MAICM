@@ -215,7 +215,7 @@ jobs:
           set -euo pipefail
           APK="$(find mobile/android/app/build/outputs/apk/release -name '*.apk' | head -1)"
           [ -n "$APK" ] || { echo "::error::no APK produced"; exit 1; }
-          OUT="OpenMAIC-M-${GITHUB_REF_NAME//\//-}-${GITHUB_SHA::7}.apk"
+          OUT="MAICM-${GITHUB_REF_NAME//\//-}-${GITHUB_SHA::7}.apk"
           cp "$APK" "$OUT"
           echo "APK=$OUT" >> "$GITHUB_ENV"
           ls -lh "$OUT"

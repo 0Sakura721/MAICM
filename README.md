@@ -1,20 +1,22 @@
-> **This repository is MAICM**, a fork of [THU-MAIC/OpenMAIC](https://github.com/THU-MAIC/OpenMAIC) that ships an Android app around the same engine. The upstream sync workflow is disabled here on purpose: the Android shell has diverged, and merging upstream into `main` would keep re-introducing code the shell does not track.
+> **MAICM** is an Android app for the classroom engine in this repository: the
+> server, the database and the scene rendering all run on the phone, so a course
+> opens with no computer and no external database.
 >
-> What is different from upstream:
+> What the Android layer adds on top of the web app:
 >
 > - **A native app, not a browser wrapper.** The course library, the course page (scene list) and the player's chrome are Compose/Miuix. The WebView is inset to the canvas and renders exactly one scene.
 > - **`?embed=1`** — a classroom mode that keeps only the canvas, so a native host can draw its own header and prev/next bars without two sets of controls on one screen.
 > - **Two surfaces, one runtime.** Switching between the native home and the web workspace is a visibility change: the WebView is never destroyed, so a lesson keeps its JavaScript context, scroll position and any running conversation.
 > - The app is named **MAICM**; the applicationId stays `ai.openmaic.mobile`, so existing installs upgrade in place instead of needing a reinstall.
 >
-> Everything below is upstream's documentation and still applies to the web app.
+> Everything below documents the web app this Android layer runs.
 
 <!-- <p align="center">
-  <img src="assets/logo-horizontal.png" alt="OpenMAIC" width="420"/>
+  <img src="assets/logo-horizontal.png" alt="MAICM" width="420"/>
 </p> -->
 
 <p align="center">
-  <img src="assets/banner.png" alt="OpenMAIC Banner" width="680"/>
+  <img src="assets/banner.png" alt="MAICM Banner" width="680"/>
 </p>
 
 <p align="center">
@@ -28,14 +30,10 @@
 </p>
 
 <p align="center">
-  <a href="https://jcst.ict.ac.cn/en/article/doi/10.1007/s11390-025-6000-0"><img src="https://img.shields.io/badge/Paper-JCST'26-blue?style=flat-square" alt="Paper"/></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg?style=flat-square" alt="License: MIT"/></a>
-  <a href="https://open.maic.chat/"><img src="https://img.shields.io/badge/Demo-Live-brightgreen?style=flat-square" alt="Live Demo"/></a>
   <a href="#-agent-workbench-integration"><img src="https://img.shields.io/badge/OpenClaw-Integration-F4511E?style=flat-square" alt="OpenClaw Integration"/></a>
   <a href="#lemonade-local-ai"><img src="https://img.shields.io/badge/Lemonade-Local_AI-FFD43B?style=flat-square" alt="Lemonade Local AI"/></a>
-  <a href="https://github.com/THU-MAIC/OpenMAIC/stargazers"><img src="https://img.shields.io/github/stars/THU-MAIC/OpenMAIC?style=flat-square" alt="Stars"/></a>
   <br/>
-  <a href="https://discord.gg/p8Pf2r3SaG"><img src="https://img.shields.io/badge/Discord-Join_Community-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord"/></a>
   &nbsp;
   <a href="community/feishu.md"><img src="https://img.shields.io/badge/Feishu-Community-00D6B9?style=for-the-badge&logo=bytedance&logoColor=white" alt="Feishu Community"/></a>
   <br/>
@@ -48,41 +46,41 @@
 <p align="center">
   <a href="./README.md">English</a> | <a href="./README-zh.md">Simplified Chinese</a>
   <br/>
-  <a href="https://open.maic.chat/">Live Demo</a> · <a href="#-quick-start">Quick Start</a> · <a href="#lemonade-local-ai">Lemonade</a> · <a href="#funasr-local-asr">FunASR</a> · <a href="#-features">Features</a> · <a href="#-use-cases">Use Cases</a> · <a href="#-agent-workbench-integration">OpenClaw</a>
+<a href="#-quick-start">Quick Start</a> · <a href="#lemonade-local-ai">Lemonade</a> · <a href="#funasr-local-asr">FunASR</a> · <a href="#-features">Features</a> · <a href="#-use-cases">Use Cases</a> · <a href="#-agent-workbench-integration">OpenClaw</a>
 </p>
 
 ## 🗞️ News
 
-- **2026-12-04** — [v1.6.1](https://github.com/THU-MAIC/OpenMAIC/releases/tag/v1.6.1): **Workbench attachments, context-limit recovery, per-model video validation & stability fixes** — adds a workbench attachment strip with thumbnails and any-file paste/drop, "Start a new chat" recovery when a conversation hits the context limit, and GLM-5.4 / MiniMax Flash effort controls; removes retired image models and validates Seedance and Kling video options per model (read **Behavior Changes** before upgrading), alongside classroom failure toasts, Pi director loop protection, graceful agent-runtime shutdown, multi-replica PBL sandbox maintenance, and malformed-table rendering fixes.
-- **2026-12-02** — [v1.6.0](https://github.com/THU-MAIC/OpenMAIC/releases/tag/v1.6.0): **PBL tutor companion & explanation boards, durable video export queue, and package-only slide rendering** — adds a guided PBL tutor companion with project explanation boards, opt-in PostgreSQL video export queuing (`RENDER_DURABLE_QUEUE`), Token Plan quota visibility, workbench voice dictation, and MiniMax voice management; removes the legacy in-app slide renderers and retires legacy provider environment variables and headers (read **Breaking Changes** before upgrading).
-- **2026-11-24** — [v1.5.0](https://github.com/THU-MAIC/OpenMAIC/releases/tag/v1.5.0): **A brand-new home, redesigned end to end** — the home page becomes the workbench, with the course beside the conversation and one full-screen classroom for learning and editing; now also on phones. Off by default (`NEXT_PUBLIC_WORKBENCH_ENABLED`); one-way upgrade where the agent runtime runs.
-- **2026-11-09** — [v1.4.2](https://github.com/THU-MAIC/OpenMAIC/releases/tag/v1.4.2): **course-level undo** for manual edits and agent runs; sandboxes open to every admitted owner.
-- **2026-11-05** — [v1.4.1](https://github.com/THU-MAIC/OpenMAIC/releases/tag/v1.4.1): edits and learner progress kept through background syncs; faster loading on slow connections.
-- **2026-11-04** — [v1.4.0](https://github.com/THU-MAIC/OpenMAIC/releases/tag/v1.4.0): **PBL v3** — build a working project with an AI tutor, milestone by milestone. One-way upgrade.
-- **2026-11-02** — [v1.3.1](https://github.com/THU-MAIC/OpenMAIC/releases/tag/v1.3.1): DeepSeek Token Plan (one key for chat, web search and web fetch) and reliability fixes.
-- **2026-10-29** — [v1.3.0](https://github.com/THU-MAIC/OpenMAIC/releases/tag/v1.3.0): **knowledge base** — uploads kept, foldered and `@`-mentionable; one-way upgrade.
-- **2026-10-18** — [v1.2.1](https://github.com/THU-MAIC/OpenMAIC/releases/tag/v1.2.1): web research — Kimi, DeepSeek and Firecrawl search, and a hosted `webFetch` reader.
-- **2026-10-16** — [v1.2.0](https://github.com/THU-MAIC/OpenMAIC/releases/tag/v1.2.0): **server-first is stable** — generation survives closed tabs, models live in `openmaic.yml`, classroom export to PPTX and HTML.
+- **2026-12-04** — v1.6.1: **Workbench attachments, context-limit recovery, per-model video validation & stability fixes** — adds a workbench attachment strip with thumbnails and any-file paste/drop, "Start a new chat" recovery when a conversation hits the context limit, and GLM-5.4 / MiniMax Flash effort controls; removes retired image models and validates Seedance and Kling video options per model (read **Behavior Changes** before upgrading), alongside classroom failure toasts, Pi director loop protection, graceful agent-runtime shutdown, multi-replica PBL sandbox maintenance, and malformed-table rendering fixes.
+- **2026-12-02** — v1.6.0: **PBL tutor companion & explanation boards, durable video export queue, and package-only slide rendering** — adds a guided PBL tutor companion with project explanation boards, opt-in PostgreSQL video export queuing (`RENDER_DURABLE_QUEUE`), Token Plan quota visibility, workbench voice dictation, and MiniMax voice management; removes the legacy in-app slide renderers and retires legacy provider environment variables and headers (read **Breaking Changes** before upgrading).
+- **2026-11-24** — v1.5.0: **A brand-new home, redesigned end to end** — the home page becomes the workbench, with the course beside the conversation and one full-screen classroom for learning and editing; now also on phones. Off by default (`NEXT_PUBLIC_WORKBENCH_ENABLED`); one-way upgrade where the agent runtime runs.
+- **2026-11-09** — v1.4.2: **course-level undo** for manual edits and agent runs; sandboxes open to every admitted owner.
+- **2026-11-05** — v1.4.1: edits and learner progress kept through background syncs; faster loading on slow connections.
+- **2026-11-04** — v1.4.0: **PBL v3** — build a working project with an AI tutor, milestone by milestone. One-way upgrade.
+- **2026-11-02** — v1.3.1: DeepSeek Token Plan (one key for chat, web search and web fetch) and reliability fixes.
+- **2026-10-29** — v1.3.0: **knowledge base** — uploads kept, foldered and `@`-mentionable; one-way upgrade.
+- **2026-10-18** — v1.2.1: web research — Kimi, DeepSeek and Firecrawl search, and a hosted `webFetch` reader.
+- **2026-10-16** — v1.2.0: **server-first is stable** — generation survives closed tabs, models live in `openmaic.yml`, classroom export to PPTX and HTML.
 
 <details>
 <summary>Earlier releases</summary>
 
-- **2026-10-05** — [v1.1.3](https://github.com/THU-MAIC/OpenMAIC/releases/tag/v1.1.3): security — course documents served by `/api/persistence` carry only sanitized slide HTML ([GHSA-6c52-8h4v-5xvg](https://github.com/THU-MAIC/OpenMAIC/security/advisories/GHSA-6c52-8h4v-5xvg)).
-- **2026-09-28** — [v1.1.2](https://github.com/THU-MAIC/OpenMAIC/releases/tag/v1.1.2): security — provider requests connect only to validated addresses and refuse redirects ([GHSA-g87c-cm4q-cw5x](https://github.com/THU-MAIC/OpenMAIC/security/advisories/GHSA-g87c-cm4q-cw5x)).
-- **2026-09-27** — [v1.1.1](https://github.com/THU-MAIC/OpenMAIC/releases/tag/v1.1.1): security — hardened MinerU Cloud parsing ([GHSA-cpjc-vgjh-c5jp](https://github.com/THU-MAIC/OpenMAIC/security/advisories/GHSA-cpjc-vgjh-c5jp)).
-- **2026-09-24** — [v1.1.0](https://github.com/THU-MAIC/OpenMAIC/releases/tag/v1.1.0): agentic classroom chat (ask about any slide element, interactive, or whiteboard drawing); settings rebuilt around the course workflow; Token Plan connections.
-- **2026-09-15** — [v1.0.3](https://github.com/THU-MAIC/OpenMAIC/releases/tag/v1.0.3): security — access-code tokens expire, render-service network policy, pinned audio connections, Next.js RCE patch.
-- **2026-09-14** — [v1.0.2](https://github.com/THU-MAIC/OpenMAIC/releases/tag/v1.0.2): security — SSRF and DNS-rebinding fixes, classroom overwrite fix.
-- **2026-09-06** — [v1.0.1](https://github.com/THU-MAIC/OpenMAIC/releases/tag/v1.0.1): security and stability; tightens two defaults.
-- **2026-08-27** — [v1.0.0](https://github.com/THU-MAIC/OpenMAIC/releases/tag/v1.0.0): agent workbench, durable sessions, reusable skills, session materials, provider-neutral capabilities.
-- **2026-08-14** — [v0.3.2](https://github.com/THU-MAIC/OpenMAIC/releases/tag/v0.3.2): video export hardening, server-backed persistence and asset registry, `@openmaic/generation`, four new locales, FunASR.
-- **2026-07-21** — [v0.3.1](https://github.com/THU-MAIC/OpenMAIC/releases/tag/v0.3.1): one-click MP4 export, direct slide editing, smarter "Edit with AI", expanded document parsing.
-- **2026-06-28** — [v0.3.0](https://github.com/THU-MAIC/OpenMAIC/releases/tag/v0.3.0): PBL v2, "Edit with AI" editor agent, `@openmaic/*` SDKs on npm, relicensed to MIT.
-- **2026-06-02** — [v0.2.2](https://github.com/THU-MAIC/OpenMAIC/releases/tag/v0.2.2): MAIC Editor Pro Mode, editable outlines, offline classroom export.
-- **2026-04-26** — [v0.2.1](https://github.com/THU-MAIC/OpenMAIC/releases/tag/v0.2.1): VoxCPM2 TTS with voice cloning, per-model thinking config, course completion page.
-- **2026-04-20** — [v0.2.0](https://github.com/THU-MAIC/OpenMAIC/releases/tag/v0.2.0): Deep Interactive Mode — 3D, simulations, games, mind maps, online programming.
-- **2026-04-14** — [v0.1.1](https://github.com/THU-MAIC/OpenMAIC/releases/tag/v0.1.1): language inference, ACCESS_CODE, classroom ZIP export/import, Ollama.
-- **2026-03-26** — [v0.1.0](https://github.com/THU-MAIC/OpenMAIC/releases/tag/v0.1.0): discussion TTS, immersive mode, keyboard shortcuts.
+- **2026-10-05** — v1.1.3: security — course documents served by `/api/persistence` carry only sanitized slide HTML (GHSA-6c52-8h4v-5xvg).
+- **2026-09-28** — v1.1.2: security — provider requests connect only to validated addresses and refuse redirects (GHSA-g87c-cm4q-cw5x).
+- **2026-09-27** — v1.1.1: security — hardened MinerU Cloud parsing (GHSA-cpjc-vgjh-c5jp).
+- **2026-09-24** — v1.1.0: agentic classroom chat (ask about any slide element, interactive, or whiteboard drawing); settings rebuilt around the course workflow; Token Plan connections.
+- **2026-09-15** — v1.0.3: security — access-code tokens expire, render-service network policy, pinned audio connections, Next.js RCE patch.
+- **2026-09-14** — v1.0.2: security — SSRF and DNS-rebinding fixes, classroom overwrite fix.
+- **2026-09-06** — v1.0.1: security and stability; tightens two defaults.
+- **2026-08-27** — v1.0.0: agent workbench, durable sessions, reusable skills, session materials, provider-neutral capabilities.
+- **2026-08-14** — v0.3.2: video export hardening, server-backed persistence and asset registry, `@openmaic/generation`, four new locales, FunASR.
+- **2026-07-21** — v0.3.1: one-click MP4 export, direct slide editing, smarter "Edit with AI", expanded document parsing.
+- **2026-06-28** — v0.3.0: PBL v2, "Edit with AI" editor agent, `@openmaic/*` SDKs on npm, relicensed to MIT.
+- **2026-06-02** — v0.2.2: MAIC Editor Pro Mode, editable outlines, offline classroom export.
+- **2026-04-26** — v0.2.1: VoxCPM2 TTS with voice cloning, per-model thinking config, course completion page.
+- **2026-04-20** — v0.2.0: Deep Interactive Mode — 3D, simulations, games, mind maps, online programming.
+- **2026-04-14** — v0.1.1: language inference, ACCESS_CODE, classroom ZIP export/import, Ollama.
+- **2026-03-26** — v0.1.0: discussion TTS, immersive mode, keyboard shortcuts.
 
 </details>
 
@@ -90,7 +88,7 @@ Full history in the [changelog](CHANGELOG.md).
 
 ## 📖 Overview
 
-**OpenMAIC** (Open Multi-Agent Interactive Classroom) is an open-source AI platform that turns any topic or document into a rich, interactive classroom experience. Powered by multi-agent orchestration, it generates slides, quizzes, interactive simulations, and project-based learning activities — all delivered by AI teachers and AI classmates who can speak, draw on a whiteboard, and engage in real-time discussions with you. The built-in OpenMAIC Skill works with [OpenClaw](https://github.com/openclaw/openclaw) as well as agent workbenches such as Codex, DeepSeek, and WorkBuddy, so you can generate classrooms from messaging apps like Feishu, Slack, or Telegram, or right inside your IDE.
+**MAICM** (Open Multi-Agent Interactive Classroom) is an open-source AI platform that turns any topic or document into a rich, interactive classroom experience. Powered by multi-agent orchestration, it generates slides, quizzes, interactive simulations, and project-based learning activities — all delivered by AI teachers and AI classmates who can speak, draw on a whiteboard, and engage in real-time discussions with you. The built-in MAICM Skill works with [OpenClaw](https://github.com/openclaw/openclaw) as well as agent workbenches such as Codex, DeepSeek, and WorkBuddy, so you can generate classrooms from messaging apps like Feishu, Slack, or Telegram, or right inside your IDE.
 
 https://github.com/user-attachments/assets/8f3f1e5f-1468-4e93-8054-afeeea683a61
 
@@ -101,7 +99,7 @@ https://github.com/user-attachments/assets/8f3f1e5f-1468-4e93-8054-afeeea683a61
 - **Rich scene types** — Slides, quizzes, interactive HTML simulations, and project-based learning (PBL)
 - **Whiteboard & TTS** — Agents draw diagrams, write formulas, and explain out loud
 - **[Export anywhere](packages/docs/content/docs/getting-started.mdx#export-a-classroom)** — A `.pptx` that keeps every scene, one offline `.html` file that plays the whole lesson, or a classroom ZIP to move it to another deployment
-- **[Agent workbench integration](#-agent-workbench-integration)** — The OpenMAIC Skill supports OpenClaw, Codex, DeepSeek, WorkBuddy, and more — generate classrooms from Feishu, Slack, Telegram, 20+ messaging apps, or your IDE
+- **[Agent workbench integration](#-agent-workbench-integration)** — The MAICM Skill supports OpenClaw, Codex, DeepSeek, WorkBuddy, and more — generate classrooms from Feishu, Slack, Telegram, 20+ messaging apps, or your IDE
 
 ## 🚀 Quick Start
 
@@ -115,8 +113,8 @@ https://github.com/user-attachments/assets/8f3f1e5f-1468-4e93-8054-afeeea683a61
 ### 1. Clone & Install
 
 ```bash
-git clone https://github.com/THU-MAIC/OpenMAIC.git
-cd OpenMAIC
+git clone <this repository>
+cd MAICM
 pnpm install
 ```
 
@@ -156,7 +154,7 @@ The slots you write are the server's defaults; users can change them, or connect
 **Providers:** OpenAI, Azure OpenAI, Anthropic, Amazon Bedrock, Google Gemini, DeepSeek, Qwen, Kimi, MiniMax, Grok (xAI), OpenRouter, TokenDance, Doubao, Tencent Hunyuan/TokenHub, Xiaomi MiMo, GLM (Zhipu), Ollama, [Lemonade](#lemonade-local-ai) and [FunASR](#funasr-local-asr) (local), and any OpenAI-compatible API.
 
 > [!TIP]
-> **Recommended setup:** OpenMAIC is at its best with every modality turned on — generated illustrations, narration, video clips, web search, and web fetch. A token plan configures the capabilities it supports with one key (see the examples below). Choose a fast long-context model such as `deepseek-v4.1-flash` as the default.
+> **Recommended setup:** MAICM is at its best with every modality turned on — generated illustrations, narration, video clips, web search, and web fetch. A token plan configures the capabilities it supports with one key (see the examples below). Choose a fast long-context model such as `deepseek-v4.1-flash` as the default.
 
 <details>
 <summary><b>More examples</b>: token plans, Xiaomi MiMo and GLM, Amazon Bedrock</summary>
@@ -331,8 +329,8 @@ the cache only improves performance and is not required for a correct build.
 
 ### Vercel Deployment (up to 1.1.x)
 
-Serverless deployment is supported up to OpenMAIC 1.1.x. From 1.2.0, course
-generation runs on the server in a process that outlives requests, so OpenMAIC
+Serverless deployment is supported up to MAICM 1.1.x. From 1.2.0, course
+generation runs on the server in a process that outlives requests, so MAICM
 needs a long-running Node.js process with PostgreSQL (the
 [Docker deployment](#docker-deployment) or `pnpm start`); Vercel and other
 serverless hosts are not supported, and the repository no longer ships a
@@ -340,7 +338,7 @@ serverless hosts are not supported, and the repository no longer ships a
 
 1. Fork this repository on GitHub, unchecking **Copy the `main` branch only**.
 2. In the fork, set the default branch to `release/1.1.x` (**Settings → General → Default branch**).
-3. In Vercel, **Add New → Project** and import the fork. Vercel builds its default branch; configure at least one LLM provider key as described in that branch's [`.env.example`](https://github.com/THU-MAIC/OpenMAIC/blob/release/1.1.x/.env.example).
+3. In Vercel, **Add New → Project** and import your fork. Vercel builds its default branch; configure at least one LLM provider key as described in `.env.example`.
 
 Such a deployment can move to a long-running host later without losing data:
 point the new host's `DATABASE_URL` at the database it used, if it used one,
@@ -352,7 +350,7 @@ for every kind of deployment.
 
 ### Server-backed persistence (PostgreSQL)
 
-OpenMAIC keeps courses on the server. Course documents, folders, chat history, learner sessions and generated media live in PostgreSQL (media optionally in S3), served by the app itself at `/api/persistence`. The browser keeps only what belongs to the device, such as settings, playback position and caches; **Settings → Clear Local Cache** never touches the server.
+MAICM keeps courses on the server. Course documents, folders, chat history, learner sessions and generated media live in PostgreSQL (media optionally in S3), served by the app itself at `/api/persistence`. The browser keeps only what belongs to the device, such as settings, playback position and caches; **Settings → Clear Local Cache** never touches the server.
 
 - **`DATABASE_URL` is required.** Without it the server prints the fix and exits with code `1`. Compose sets it for you; for development, [`pnpm db:up`](#3-start-the-database) starts a database.
 - **Courses an older build kept in the browser** are imported once per browser, automatically, the first time it opens the upgraded app. The browser copy is left untouched.
@@ -369,7 +367,7 @@ OpenMAIC keeps courses on the server. Course documents, folders, chat history, l
 
 Set the mode before the first start of 1.2.0: classrooms that 1.1.x saved as files are imported for the owner configured then. See [Upgrading from 1.1.x](packages/docs/content/docs/deployment.mdx#upgrading-from-11x) for every kind of deployment.
 
-Running OpenMAIC for other people, or embedding it in your own product? [Hosting and identity](packages/docs/content/docs/hosting.mdx) covers:
+Running MAICM for other people, or embedding it in your own product? [Hosting and identity](packages/docs/content/docs/hosting.mdx) covers:
 
 - [who can read and write stored data](packages/docs/content/docs/hosting.mdx#who-can-read-and-write-stored-data), and the removed `PERSISTENCE_DEV_TOKEN`;
 - [asset collection, quotas and S3 egress](packages/docs/content/docs/hosting.mdx#asset-storage) (`ASSET_*`);
@@ -413,9 +411,9 @@ The `agent` slot must not set `thinking.effort`. Its routes, the `DEFAULT_MODEL`
 
 ### Optional: Lemonade (Local AI Provider)
 
-OpenMAIC supports Lemonade as a local, OpenAI-compatible provider for LLMs, image generation, TTS, and ASR. No API key is required.
+MAICM supports Lemonade as a local, OpenAI-compatible provider for LLMs, image generation, TTS, and ASR. No API key is required.
 
-Run Lemonade locally, then point OpenMAIC to it:
+Run Lemonade locally, then point MAICM to it:
 
 ```yaml
 providers:
@@ -443,7 +441,7 @@ slots:
 
 ### Optional: FunASR (Local Speech Recognition)
 
-OpenMAIC can transcribe locally through FunASR's OpenAI-compatible server. The built-in provider supports SenseVoiceSmall, Paraformer, and Fun-ASR-Nano and requires no API key.
+MAICM can transcribe locally through FunASR's OpenAI-compatible server. The built-in provider supports SenseVoiceSmall, Paraformer, and Fun-ASR-Nano and requires no API key.
 
 ```bash
 python -m pip install torch torchaudio
@@ -453,7 +451,7 @@ python -m pip install vllm
 funasr-server --device cuda --model fun-asr-nano
 ```
 
-Point OpenMAIC at the server:
+Point MAICM at the server:
 
 ```yaml
 providers:
@@ -469,7 +467,7 @@ Use `funasr-server --device cpu --model sensevoice` for a CPU-only setup. See th
 
 ### Optional: Local Audio and Video Extraction
 
-OpenMAIC can extract timestamped transcripts and prepared video keyframes locally. Install the system `ffmpeg` package so both `ffmpeg` and `ffprobe` are executable on `PATH`, then assign the `asr` slot (for example FunASR, Lemonade, or OpenAI) as above. The application resolves the executables at extraction time; ffmpeg is not an npm dependency and is not required to start or use OpenMAIC.
+MAICM can extract timestamped transcripts and prepared video keyframes locally. Install the system `ffmpeg` package so both `ffmpeg` and `ffprobe` are executable on `PATH`, then assign the `asr` slot (for example FunASR, Lemonade, or OpenAI) as above. The application resolves the executables at extraction time; ffmpeg is not an npm dependency and is not required to start or use MAICM.
 
 If the executables are unavailable, the local extractor is skipped. A configured AliDocMind provider remains available as the cloud extraction path. When neither local ffmpeg extraction nor AliDocMind is available, audio/video materials are marked failed with an actionable setup message instead of hanging or completing with an empty transcript.
 
@@ -517,9 +515,9 @@ slots:
 
 ### Optional: VoxCPM2 (Self-Hosted TTS with Voice Cloning)
 
-[VoxCPM2](https://github.com/OpenBMB/VoxCPM) is an open-source TTS model from OpenBMB with voice cloning. OpenMAIC ships an adapter; run VoxCPM on your own hardware and OpenMAIC will talk to it.
+[VoxCPM2](https://github.com/OpenBMB/VoxCPM) is an open-source TTS model from OpenBMB with voice cloning. MAICM ships an adapter; run VoxCPM on your own hardware and MAICM will talk to it.
 
-**1. Run a VoxCPM backend.** Three deployment styles, all behind the same OpenMAIC adapter. You pick which one with `options.backend` in `openmaic.yml` (step 2).
+**1. Run a VoxCPM backend.** Three deployment styles, all behind the same MAICM adapter. You pick which one with `options.backend` in `openmaic.yml` (step 2).
 
 | Backend | Endpoint | When to use |
 | --- | --- | --- |
@@ -529,7 +527,7 @@ slots:
 
 See the [VoxCPM repo](https://github.com/OpenBMB/VoxCPM) for backend setup.
 
-**2. Point OpenMAIC at it.** VoxCPM2 runs on your own network, so the deployment configures it in `openmaic.yml` (no API key required); workspaces cannot add it in **Settings → Model Services**:
+**2. Point MAICM at it.** VoxCPM2 runs on your own network, so the deployment configures it in `openmaic.yml` (no API key required); workspaces cannot add it in **Settings → Model Services**:
 
 ```yaml
 providers:
@@ -549,7 +547,7 @@ Voice registration works only on the `vllm-omni` backend; `python-api` and `nano
 
 <img src="assets/voxcpm/voxcpm-voice-manager.png" width="85%" alt="VoxCPM2 VoxCPM Voices section with Auto, Prompt and Clone modes" />
 
-- **Auto Voice** (default): OpenMAIC generates a voice prompt from each agent's persona at synthesis time. No setup required.
+- **Auto Voice** (default): MAICM generates a voice prompt from each agent's persona at synthesis time. No setup required.
 - **Prompt voice**: describe the voice in natural language, e.g. *"warm female teacher voice, calm and encouraging, mid-pitch"*.
 - **Clone voice**: upload a short reference audio clip or record one in the browser. The clip is stored in this browser (IndexedDB) and sent to your VoxCPM backend on each synthesis.
 
@@ -559,7 +557,7 @@ Voice registration works only on the `vllm-omni` backend; `python-api` and `nano
 
 ### Agent Workbench (v1.0.0)
 
-The workbench adds a conversational course-building agent to OpenMAIC.
+The workbench adds a conversational course-building agent to MAICM.
 Its durable sessions can be resumed after a worker restart, accept follow-up
 instructions while running, and stream a replayable event history to the chat
 surface.
@@ -610,7 +608,7 @@ vendor.
 
 ### Pluggable Storage
 
-OpenMAIC stores course documents, learner runtime records and assets on the
+MAICM stores course documents, learner runtime records and assets on the
 server, in PostgreSQL. The `@openmaic/storage` package defines swappable stores
 for those primitives — PostgreSQL-backed documents, learner runtime, assets,
 durable agent sessions, session materials, and user skills, plus browser
@@ -724,15 +722,13 @@ All generated interactive UI is fully responsive — desktop, tablet, or mobile.
 </tr>
 </table>
 
-#### Need a More Complete and Professional UI Generation Experience?
-If you are looking for a version with richer functionality, stronger interactivity, and deeper optimization for high-quality educational UI production, please visit [MAIC-UI](https://github.com/THU-MAIC/MAIC-UI).
 
 ### Lesson Generation
 
 Describe what you want to learn or attach reference materials. PDF, Word,
 PowerPoint, spreadsheet, text, image, audio, and video inputs can enter the
 material pipeline; configured extractors turn supported sources into content
-for generation. OpenMAIC's classic two-stage pipeline handles the rest:
+for generation. MAICM's classic two-stage pipeline handles the rest:
 
 | Stage | What Happens |
 |-------|-------------|
@@ -815,7 +811,7 @@ Choose a role and collaborate with AI agents on structured projects with milesto
 <tr>
 <td valign="top">
 
-The OpenMAIC skill package (`skills/openmaic/`) uses the standard SKILL.md format and can be loaded by various agent workbenches — besides OpenClaw, this includes **Codex**, **DeepSeek**, **WorkBuddy**, and others. It is a guided SOP covering the live demo, local setup, classroom generation, and secondary development on top of the `@openmaic/*` SDK.
+The MAICM skill package (`skills/openmaic/`) uses the standard SKILL.md format and can be loaded by various agent workbenches — besides OpenClaw, this includes **Codex**, **DeepSeek**, **WorkBuddy**, and others. It is a guided SOP covering the live demo, local setup, classroom generation, and secondary development on top of the `@openmaic/*` SDK.
 
 [OpenClaw](https://github.com/openclaw/openclaw) is a personal AI assistant that connects to the messaging platforms you already use (Feishu, Slack, Discord, Telegram, WhatsApp, etc.). With this integration, you can **generate and view interactive classrooms directly from your chat app** without ever touching a terminal.
 
@@ -830,10 +826,10 @@ The OpenMAIC skill package (`skills/openmaic/`) uses the standard SKILL.md forma
 
 Just tell your agent assistant what you want to learn — it handles everything else:
 
-- **Hosted mode** — Grab an access code from [open.maic.chat](https://open.maic.chat/), save it in your config, and generate classrooms instantly — no local setup required
+- **Hosted mode** — Grab an access code from your hosted deployment, save it in your config, and generate classrooms instantly — no local setup required
 - **Self-hosted mode** — Clone, install dependencies, configure API keys, and start the server — the skill guides you through each step
 - **Track progress** — Poll the async generation job and send you the link when ready
-- **Secondary development** — Guide you through building on top of OpenMAIC: create your own app with the `@openmaic/*` SDK (see the extend docs inside the skill)
+- **Secondary development** — Guide you through building on top of MAICM: create your own app with the `@openmaic/*` SDK (see the extend docs inside the skill)
 
 Every step asks for your confirmation first. No black-box automation.
 
@@ -867,10 +863,10 @@ Optional config in `~/.openclaw/openclaw.json`:
     "entries": {
       "openmaic": {
         "config": {
-          // Hosted mode: paste your access code from open.maic.chat
+          // Hosted mode: paste your access code from your hosted deployment
           "accessCode": "sk-xxx",
           // Self-hosted mode: local repo path and URL
-          "repoDir": "/path/to/OpenMAIC",
+          "repoDir": "/path/to/MAICM",
           "url": "http://localhost:3000"
         }
       }
@@ -894,7 +890,7 @@ See [Exporting a classroom](packages/docs/content/docs/getting-started.mdx#expor
 
 Importing a classroom ZIP stores its embedded audio, images, video, and posters in the server asset pool before saving the course, so other browsers resolve those assets without the importing browser's cache. A ZIP is also a way to move a course between deployments: export it from one and import it on the other.
 
-**Offline / intranet classrooms:** When you export a classroom (`.maic.zip`) or a Resource Pack, OpenMAIC inlines the external assets referenced by interactive scenes (KaTeX, Three.js incl. `three/addons`, Tailwind CDN, Google Fonts, images) into the exported HTML as `data:` URIs. The exported course then plays fully offline after import into an air-gapped/intranet instance — no public CDN is contacted at playback time. Assets that can't be fetched at export time (e.g. CORS-restricted image hosts) are reported and left as URLs. Classrooms exported *before* this feature still reference CDNs and must be re-exported to gain offline support.
+**Offline / intranet classrooms:** When you export a classroom (`.maic.zip`) or a Resource Pack, MAICM inlines the external assets referenced by interactive scenes (KaTeX, Three.js incl. `three/addons`, Tailwind CDN, Google Fonts, images) into the exported HTML as `data:` URIs. The exported course then plays fully offline after import into an air-gapped/intranet instance — no public CDN is contacted at playback time. Assets that can't be fetched at export time (e.g. CORS-restricted image hosts) are reported and left as URLs. Classrooms exported *before* this feature still reference CDNs and must be re-exported to gain offline support.
 
 ### And More
 
@@ -954,7 +950,7 @@ We welcome contributions from the community! Whether it's bug reports, feature i
 ### Project Structure
 
 ```
-OpenMAIC/
+MAICM/
 ├── app/                        # Next.js App Router
 │   ├── api/                    #   Generation, media, persistence, and agent APIs
 │   │   ├── agent/              #     Durable session, event, material, and skill control plane
@@ -1005,7 +1001,7 @@ OpenMAIC/
 │   ├── @openmaic/dsl/          #   Versioned course/slide data contract and validators
 │   ├── @openmaic/renderer/     #   React renderer for the slide DSL
 │   ├── @openmaic/editor/       #   Composable slide editing core and React surface
-│   ├── @openmaic/importer/     #   PPTX → OpenMAIC slide importer
+│   ├── @openmaic/importer/     #   PPTX → MAICM slide importer
 │   ├── @openmaic/generation/   #   Generation contracts, pipeline, and prompt assets
 │   ├── @openmaic/storage/      #   Browser, HTTP, PostgreSQL, and S3 persistence primitives
 │   ├── pptxgenjs/              #   Customized PowerPoint generation
@@ -1014,7 +1010,7 @@ OpenMAIC/
 ├── render-service/             # MP4 video export render service (Chromium + FFmpeg, standalone container)
 │
 ├── skills/                     # OpenClaw / ClawHub skills
-│   └── openmaic/               #   Guided OpenMAIC setup & generation SOP
+│   └── openmaic/               #   Guided MAICM setup & generation SOP
 │       ├── SKILL.md            #   Thin router with confirmation rules
 │       └── references/         #   On-demand SOP sections (generation, deployment, extending, …)
 │
@@ -1050,7 +1046,7 @@ This project is licensed under the MIT License, so commercial use is permitted f
 
 ## 📝 Citation
 
-If you find OpenMAIC useful in your research, please consider citing:
+If you find MAICM useful in your research, please consider citing:
 
 ```bibtex
 @Article{JCST-2509-16000,
@@ -1069,9 +1065,6 @@ If you find OpenMAIC useful in your research, please consider citing:
 
 ---
 
-## ⭐ Star History
-
-[![Star History Chart](https://api.star-history.com/svg?repos=THU-MAIC/OpenMAIC&type=Date)](https://star-history.com/#THU-MAIC/OpenMAIC&Date)
 
 ---
 

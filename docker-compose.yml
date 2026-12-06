@@ -148,7 +148,7 @@ services:
       - RENDER_MAX_QUEUE=${RENDER_MAX_QUEUE:-20}
       # Long compositions still need CDP headroom even with one explicit worker.
       - PRODUCER_PUPPETEER_PROTOCOL_TIMEOUT_MS=900000
-      # OpenMAIC's long slide exports currently exhaust producer's 15s static
+      # MAICM's long slide exports currently exhaust producer's 15s static
       # verification budget and disable dedup anyway. Skip that guaranteed-lost
       # startup cost until the verifier can share/scale its plan across workers.
       - HF_STATIC_DEDUP=false

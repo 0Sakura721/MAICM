@@ -1,15 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Fallback for API 24–25, which predate adaptive icons: the same mark on a
-     solid tile, as a plain vector. -->
+<!-- Fallback for API 24–25, which predate adaptive icons.
+
+     A plain vector, so the whole shape has to be baked in: the tile colour, the
+     mark, and the interior edges. It carries the same purple and the same cube
+     as the adaptive icon, so the two do not look like different apps on
+     different phones — the previous version drew two white rectangles on dark
+     grey, which matched neither the brand nor the launcher theme. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="48dp"
     android:height="48dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Tile: the brand purple, inset by a hair so the icon has an edge on a
+         white launcher background. -->
     <path
-        android:fillColor="#111827"
-        android:pathData="M0,0 L108,0 L108,108 L0,108 Z" />
+        android:fillColor="#722ED1"
+        android:pathData="M6,6 L102,6 L102,102 L6,102 Z" />
+    <!-- Cube body, translucent white so it reads on the purple. -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M30,38 L52,38 L52,74 L30,74 Z M56,38 L78,38 L78,74 L56,74 Z" />
+        android:fillAlpha="0.22"
+        android:pathData="M54,26 L79,41 L79,69 L54,84 L29,69 L29,41 Z" />
+    <!-- Outline. Slightly heavier than the adaptive foreground's 6.4: at 48dp
+         the icon is often the only thing on screen, and a thin stroke blurs at
+         the launcher's downscale. -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M54,26 L79,41 L79,69 L54,84 L29,69 L29,41 Z"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="7"
+        android:strokeLineJoin="round" />
+    <!-- Interior edges. -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M54,54 L54,26 M54,54 L79,69 M54,54 L29,69"
+        android:strokeAlpha="0.86"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="5.6" />
 </vector>

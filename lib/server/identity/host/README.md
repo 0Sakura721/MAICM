@@ -2,7 +2,7 @@
 
 This directory is where a deployment keeps its own owner auth methods (see
 "Owner identity" in the repository README): a session cookie, an API key, or
-a gateway-signed token such as the README's JWT recipe. OpenMAIC ships nothing
+a gateway-signed token such as the README's JWT recipe. MAICM ships nothing
 here.
 
 It is the only place outside core that may read identity headers: the

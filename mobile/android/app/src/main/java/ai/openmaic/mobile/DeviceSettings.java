@@ -39,7 +39,7 @@ import java.nio.charset.StandardCharsets;
  */
 final class DeviceSettings {
 
-    private static final String TAG = "OpenMAIC";
+    private static final String TAG = "MAICM";
 
     static final String FILE_NAME = "mobile-settings.json";
 

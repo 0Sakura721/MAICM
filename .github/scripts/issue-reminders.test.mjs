@@ -23,8 +23,8 @@ import {
   summaryMarkdown,
 } from './issue-reminders.mjs';
 
-const repo = { owner: 'THU-MAIC', repo: 'OpenMAIC' };
-const repoName = 'THU-MAIC/OpenMAIC';
+const repo = { owner: '0Sakura721', repo: 'MAICM' };
+const repoName = '0Sakura721/MAICM';
 const NOW = Date.parse('2026-11-16T12:00:00Z');
 const DAY = 24 * 60 * 60 * 1000;
 const ago = (ms) => new Date(NOW - ms).toISOString();
@@ -32,7 +32,7 @@ const ago = (ms) => new Date(NOW - ms).toISOString();
 const makeIssue = (number, { labels = [], assignees = [], events = [], ...extras } = {}) => ({
   number,
   title: `Issue ${number}`,
-  url: `https://github.com/THU-MAIC/OpenMAIC/issues/${number}`,
+  url: `https://github.com/0Sakura721/MAICM/issues/${number}`,
   createdAt: ago(400 * DAY),
   isPinned: false,
   author: { login: `author${number}`, __typename: 'User' },
@@ -293,7 +293,7 @@ test('message bodies start with their marker and say what happens next', () => {
   const hw = helpWantedClosedBody(makeIssue(28), repo);
   assert.ok(hw.startsWith(MARKERS.helpWantedClosed));
   assert.match(hw, /no activity for 90 days/);
-  assert.match(hw, /https:\/\/github\.com\/THU-MAIC\/OpenMAIC\/discussions\/new\?category=ideas/);
+  assert.match(hw, /https:\/\/github\.com\/0Sakura721\/MAICM\/discussions\/new\?category=ideas/);
 });
 
 test('latestMessage only trusts marker comments from the Actions bot', () => {

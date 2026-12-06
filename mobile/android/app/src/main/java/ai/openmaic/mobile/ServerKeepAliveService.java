@@ -16,7 +16,7 @@ import android.util.Log;
 /**
  * Keeps the in-process server alive while the app is not in front.
  *
- * Why this exists: the OpenMAIC server is a Node runtime on a thread inside
+ * Why this exists: the classroom server is a Node runtime on a thread inside
  * this app's process, and Android treats a backgrounded process as free real
  * estate. Without a foreground service the runtime is frozen within seconds of
  * the user switching away — generation stops, the SSE streams stall, and
@@ -32,7 +32,7 @@ import android.util.Log;
  */
 public class ServerKeepAliveService extends Service {
 
-    private static final String TAG = "OpenMAIC";
+    private static final String TAG = "MAICM";
 
     static final String CHANNEL_ID = "openmaic_server";
     private static final int NOTIFICATION_ID = 0x0A11;
@@ -85,7 +85,7 @@ public class ServerKeepAliveService extends Service {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel channel = new NotificationChannel(
                     CHANNEL_ID,
-                    "OpenMAIC 服务",
+                    "MAICM 服务",
                     NotificationManager.IMPORTANCE_LOW);
             channel.setDescription("保持本地服务运行，以便课程生成在后台继续");
             channel.setShowBadge(false);
@@ -113,7 +113,7 @@ public class ServerKeepAliveService extends Service {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
         Notification notification = new Notification.Builder(this, CHANNEL_ID)
-                .setContentTitle("OpenMAIC 正在运行")
+                .setContentTitle("MAICM 正在运行")
                 .setContentText("本地服务已启动，课程生成可继续")
                 .setSmallIcon(android.R.drawable.stat_sys_download_done)
                 .setContentIntent(contentIntent)

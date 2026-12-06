@@ -45,7 +45,7 @@ import java.util.zip.ZipOutputStream;
  */
 final class DataBackup {
 
-    private static final String TAG = "OpenMAIC";
+    private static final String TAG = "MAICM";
 
     /** Directory holding everything worth keeping, relative to filesDir. */
     private static final String DATA_DIR = "openmaic";

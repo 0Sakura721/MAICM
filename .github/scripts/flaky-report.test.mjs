@@ -18,7 +18,7 @@ import {
   windowDays,
 } from './flaky-report.mjs';
 
-const repo = { owner: 'THU-MAIC', repo: 'OpenMAIC' };
+const repo = { owner: '0Sakura721', repo: 'MAICM' };
 const NOW = Date.parse('2026-10-27T09:00:00Z');
 
 const makeRun = (id, extras = {}) => ({
@@ -37,7 +37,7 @@ const makeJob = (id, conclusion, steps = [], extras = {}) => ({
   id,
   name: 'Lint, Typecheck & Unit Tests',
   conclusion,
-  html_url: `https://github.com/THU-MAIC/OpenMAIC/actions/runs/1/job/${id}`,
+  html_url: `https://github.com/0Sakura721/MAICM/actions/runs/1/job/${id}`,
   steps: steps.map(([name, stepConclusion]) => ({ name, conclusion: stepConclusion })),
   ...extras,
 });

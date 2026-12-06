@@ -35,10 +35,10 @@ import java.nio.charset.StandardCharsets;
  */
 final class UpdateChecker {
 
-    private static final String TAG = "OpenMAIC";
+    private static final String TAG = "MAICM";
 
     private static final String RELEASES_URL =
-            "https://api.github.com/repos/0Sakura721/OpenMAIC-M/releases?per_page=30";
+            "https://api.github.com/repos/0Sakura721/MAICM/releases?per_page=30";
 
     /** What the check found. */
     static final class Result {
@@ -96,7 +96,7 @@ final class UpdateChecker {
             connection.setRequestMethod("GET");
             connection.setRequestProperty("Accept", "application/vnd.github+json");
             // GitHub rejects requests without a User-Agent.
-            connection.setRequestProperty("User-Agent", "OpenMAIC-M/" + installed);
+            connection.setRequestProperty("User-Agent", "MAICM/" + installed);
 
             int status = connection.getResponseCode();
             if (status != 200) {

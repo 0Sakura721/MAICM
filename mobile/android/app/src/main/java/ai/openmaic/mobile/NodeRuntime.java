@@ -19,7 +19,7 @@ import android.util.Log;
  */
 final class NodeRuntime {
 
-    private static final String TAG = "OpenMAICNode";
+    private static final String TAG = "MAICMNode";
 
     static {
         // libnode.so must be loaded before the JNI library that links against

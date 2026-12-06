@@ -1,21 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- MAICM mark: the same cube the web home draws, in white on the brand's
-     purple tile. Kept as a vector so the launcher mask never softens it. -->
+<!-- MAICM mark: a cube drawn in white on the brand's purple tile.
+     Kept as a vector so the launcher mask never softens it.
+
+     Why the cube is filled as well as stroked: a white outline over a
+     transparent interior is legible only when the tile behind it is dark. On a
+     light launcher background — and inside the round mask, where only the
+     middle of the tile survives — the outline is the only thing painted, so the
+     mark reads as a pale ring instead of a cube. The translucent fill gives the
+     shape its own contrast, so it holds up on either background without needing
+     to know which one it is on.
+
+     The vertex positions match `MaicmMark` in IntroScreen.kt: a hexagon of
+     radius 26 around (54,54), with the three spokes meeting at the centre. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- The cube's body. Enough opacity to separate the mark from a light tile
+         under the round mask, low enough that the strokes on top still read as
+         the edges of a solid rather than as lines on a disc. -->
     <path
-        android:pathData="M54,24 L79.98,39 L79.98,69 L54,84 L28.02,69 L28.02,39 Z"
+        android:pathData="M54,24 L80,39 L80,69 L54,84 L28,69 L28,39 Z"
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.22" />
+    <!-- Outer edges. 6.4 at 108 is the same ratio as MaicmMark's stroke. -->
+    <path
+        android:pathData="M54,24 L80,39 L80,69 L54,84 L28,69 L28,39 Z"
         android:strokeColor="#FFFFFF"
         android:strokeWidth="6.4"
         android:strokeLineJoin="round"
         android:fillColor="@android:color/transparent" />
+    <!-- The three spokes that make it read as a cube rather than a hexagon. -->
     <path
-        android:pathData="M54,54 L54,24 M54,54 L79.98,69 M54,54 L28.02,69"
+        android:pathData="M54,54 L54,24 M54,54 L80,69 M54,54 L28,69"
         android:strokeColor="#FFFFFF"
-        android:strokeAlpha="0.82"
+        android:strokeAlpha="0.86"
         android:strokeWidth="5.2"
         android:strokeLineCap="round"
         android:fillColor="@android:color/transparent" />

@@ -33,21 +33,21 @@ import {
   writtenAt,
 } from './pr-reminders.mjs';
 
-const repo = { owner: 'THU-MAIC', repo: 'OpenMAIC' };
+const repo = { owner: '0Sakura721', repo: 'MAICM' };
 const NOW = Date.parse('2026-10-27T12:00:00Z');
 const DAY = 24 * 60 * 60 * 1000;
 const ago = (ms) => new Date(NOW - ms).toISOString();
 
 const makePr = (number, extras = {}) => ({
   number,
-  url: `https://github.com/THU-MAIC/OpenMAIC/pull/${number}`,
+  url: `https://github.com/0Sakura721/MAICM/pull/${number}`,
   isDraft: false,
   mergeable: 'MERGEABLE',
   createdAt: ago(10 * DAY),
   baseRefName: 'main',
   headRefName: `feature-${number}`,
   headRefOid: `sha${number}`,
-  headRepository: { nameWithOwner: 'contributor/OpenMAIC' },
+  headRepository: { nameWithOwner: 'contributor/MAICM' },
   author: { login: `author${number}`, __typename: 'User' },
   ...extras,
 });
@@ -113,7 +113,7 @@ test('conflict age starts at the latest pull_request run of the same head reposi
     prRun(pr, ago(5 * DAY)),
     prRun(pr, ago(3 * DAY)),
     // Same branch name in another fork and a push run do not count.
-    prRun(pr, ago(1000), { head_repository: { full_name: 'other/OpenMAIC' } }),
+    prRun(pr, ago(1000), { head_repository: { full_name: 'other/MAICM' } }),
     prRun(pr, ago(1000), { event: 'push' }),
   ];
   assert.equal(conflictSince(pr, runs), ago(3 * DAY));

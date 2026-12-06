@@ -1,6 +1,6 @@
-# MAICM — OpenMAIC 的 Android 版
+# MAICM — 装在手机上的 AI 课堂
 
-把 [THU-MAIC/OpenMAIC](https://github.com/THU-MAIC/OpenMAIC) 做成一个能装在手机上的 App：**服务端、数据库、渲染全在手机本地跑，不需要电脑，不需要外网数据库**。
+一个能装在手机上的 AI 课堂 App：**服务端、数据库、渲染全在手机本地跑，不需要电脑，不需要外网数据库**。
 
 APK 由 GitHub Actions 编译，不从本机出包。版本历史见 [CHANGELOG.md](CHANGELOG.md)。
 
@@ -59,7 +59,7 @@ payload 里每个真实的 `package.json` 都远超这个大小，所以**所有
 
 ## 它是什么
 
-OpenMAIC 原本是一个 Web 应用：Next.js 服务端 + PostgreSQL。手机上没有这两样东西，所以这个仓库补了三块：
+这个课堂原本是一个 Web 应用：Next.js 服务端 + PostgreSQL。手机上没有这两样东西，所以本仓库补了三块：
 
 | 原本需要 | 这里换成 | 位置 |
 |---|---|---|
@@ -68,7 +68,7 @@ OpenMAIC 原本是一个 Web 应用：Next.js 服务端 + PostgreSQL。手机上
 | 浏览器 | WebView 加载 `http://127.0.0.1:7010` | `mobile/android/app/src/main/java/ai/openmaic/mobile/MainActivity.java` |
 | `sharp`（libvips 绑定，没有 Android 版） | 只读文件头拿尺寸的替代实现 | `mobile/runtime/sharp-shim.cjs` |
 
-上层是**原样的 OpenMAIC**：`lib/`、`app/`、`packages/` 只改了一处（`next.config.ts` 把 `pg` 和 `sharp` 标为 server-external，好让手机上的实现顶替它们），课程生成、课堂播放、编辑器的行为跟网页版一致。
+上层是**原样的课堂引擎**：`lib/`、`app/`、`packages/` 只改了一处（`next.config.ts` 把 `pg` 和 `sharp` 标为 server-external，好让手机上的实现顶替它们），课程生成、课堂播放、编辑器的行为跟网页版一致。
 
 ## 编译
 
@@ -111,7 +111,7 @@ web 打包和 Android 编译本来是两件事，但它们之间要传一个 160
 ## 装上去之后
 
 1. 首次启动会解压运行时（几十秒，屏幕上会显示进度）
-2. 进入 OpenMAIC 首页，和网页版一样
+2. 进入课程首页，和网页版一样
 3. 在设置里配置模型服务商 —— **App 本身不带任何 API key**，跟网页版一样由使用者自己填
 
 数据都在 App 私有目录里（`/data/data/ai.openmaic.mobile/files/openmaic`），卸载即清除。
@@ -120,7 +120,7 @@ web 打包和 Android 编译本来是两件事，但它们之间要传一个 160
 
 服务跑在 App 自己的进程里，所以切到后台时由前台服务接管：状态栏会有一条常驻通知，课程生成可以继续（含 CPU 唤醒锁，避免息屏后被冻结）。Android 13+ 首次启动会询问通知权限——**拒绝也能用**，只是看不到那条通知。
 
-备份入口在那条常驻通知的「数据备份」按钮上（首次启动时也可以长按启动页的 OpenMAIC 标题）：
+备份入口在那条常驻通知的「数据备份」按钮上（首次启动时也可以长按启动页的 MAICM 标题）：
 
 - **导出**：把课程和设置打成一个 zip 存到你选的位置
 - **恢复**：用备份替换当前数据；替换前会先保留旧数据，写成功才删除，所以选到坏文件不会把两边都弄丢
@@ -138,10 +138,10 @@ web 打包和 Android 编译本来是两件事，但它们之间要传一个 160
 排查启动问题时看 logcat：
 
 ```bash
-adb logcat -s OpenMAICNode OpenMAIC
+adb logcat -s MAICMNode MAICM
 ```
 
-Node 侧的 stdout/stderr 都被重定向到了 `OpenMAICNode` 这个 tag，包括 `OPENMAIC_READY http://127.0.0.1:7010` 这一行。
+Node 侧的 stdout/stderr 都被重定向到了 `MAICMNode` 这个 tag，包括 `OPENMAIC_READY http://127.0.0.1:7010` 这一行。
 
 ## 已知限制
 
@@ -170,4 +170,4 @@ mobile/
 
 ## 上游
 
-MIT 协议，见 [LICENSE](LICENSE)。上游项目是 [THU-MAIC/OpenMAIC](https://github.com/THU-MAIC/OpenMAIC)；有意合并回上游的改动请照 [CONTRIBUTING.md](CONTRIBUTING.md) 走。
+MIT 协议，见 [LICENSE](LICENSE)。贡献流程见 [CONTRIBUTING.md](CONTRIBUTING.md)。

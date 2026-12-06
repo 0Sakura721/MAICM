@@ -2,4 +2,9 @@
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/ic_launcher_background" />
     <foreground android:drawable="@drawable/ic_launcher_foreground" />
+    <!-- Themed icons (Android 13+): the shape alone, tinted by the launcher.
+         Declared explicitly rather than left to be synthesised from the
+         foreground, because a synthesised version of a stroke-only mark is a
+         faint outline that disappears when the tile goes dark. -->
+    <monochrome android:drawable="@drawable/ic_launcher_monochrome" />
 </adaptive-icon>

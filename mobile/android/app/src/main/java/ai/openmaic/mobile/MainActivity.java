@@ -36,7 +36,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * The app's two surfaces: a native home drawn with Miuix, and a WebView pointed
- * at the OpenMAIC server running in this same process.
+ * at the classroom server running in this same process.
  *
  * There is no local HTML here. The WebView loads `http://127.0.0.1:PORT`, the
  * Next.js server {@link NodePayload} starts, exactly as a browser on a desktop
@@ -54,7 +54,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public class MainActivity extends ComponentActivity {
 
-    private static final String TAG = "OpenMAIC";
+    private static final String TAG = "MAICM";
 
     /** Sent by the ongoing notification's "数据备份" action. */
     static final String ACTION_DATA_MENU = "ai.openmaic.mobile.DATA_MENU";
@@ -956,7 +956,7 @@ public class MainActivity extends ComponentActivity {
             if (splashProgress != null) splashProgress.setVisibility(View.GONE);
             if (splashStatus != null) {
                 splashStatus.setText("启动失败：\n" + error
-                        + "\n\n请查看 logcat（OpenMAICNode / OpenMAIC）中的详细日志。");
+                        + "\n\n请查看 logcat（MAICMNode / MAICM）中的详细日志。");
             }
         });
     }
@@ -1595,7 +1595,7 @@ public class MainActivity extends ComponentActivity {
                     String summary = DataBackup.importFrom(this, source);
                     // The running server holds the old database open; the new
                     // files only take effect on a fresh launch.
-                    return summary + "\n请重启 OpenMAIC 使恢复的数据生效。";
+                    return summary + "\n请重启 MAICM 使恢复的数据生效。";
                 });
             }
             return;
@@ -1638,7 +1638,7 @@ public class MainActivity extends ComponentActivity {
         splash.setVisibility(View.VISIBLE);
         if (splashProgress != null) splashProgress.setVisibility(View.GONE);
         if (splashStatus != null) {
-            splashStatus.setText("本地服务已停止（应用被系统回收）。\n请重新启动 OpenMAIC。");
+            splashStatus.setText("本地服务已停止（应用被系统回收）。\n请重新启动 MAICM。");
         }
     }
 

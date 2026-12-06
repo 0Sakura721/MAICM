@@ -1,7 +1,7 @@
 {
   "date": "2026-10-26",
   "pullRequest": 2011,
-  "review": "https://github.com/THU-MAIC/OpenMAIC/pull/2011#pullrequestreview-5647030718",
+  "review": "https://github.com/0Sakura721/MAICM/pull/2011#pullrequestreview-5647030718",
   "branch": "fix/1995-sandbox-lifecycle",
   "previousHead": "e0932b3f0d060b56325f36ee13006b420a17c736",
   "base": "8f737ad715647304156f6377e0bf5bdb3705faec",
@@ -13,7 +13,7 @@
     "Fail promptly if maintenance completes/rejects before reaching the gate; await both maintenance operations before restoring test state."
   ],
   "ciDiagnosis": {
-    "failingRun": "https://github.com/THU-MAIC/OpenMAIC/actions/runs/40263940884",
+    "failingRun": "https://github.com/0Sakura721/MAICM/actions/runs/40263940884",
     "symptom": "runtime.pg.test.ts concurrency test timed out waiting for its first archive; no export started even with the five-second wait.",
     "localReproduction": "The unmodified test failed locally on the first isolated invocation.",
     "trace": [

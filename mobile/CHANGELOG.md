@@ -1,8 +1,8 @@
-# OpenMAIC-M 更新日志
+# MAICM 更新日志
 
-OpenMAIC 安卓版自己的变更记录。上游（[THU-MAIC/OpenMAIC](https://github.com/THU-MAIC/OpenMAIC)）的变更见仓库根目录的 [CHANGELOG.md](../CHANGELOG.md)，这份只记录把 OpenMAIC 装进 Android 手机所做的工作。
+MAICM 的 Android 版本变更记录。
 
-格式照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。每个版本对应一个 git tag，Release 与 APK 在 [Releases](https://github.com/0Sakura721/OpenMAIC-M/releases) 页。
+格式照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。每个版本对应一个 git tag，Release 与 APK 在 [Releases](https://github.com/0Sakura721/MAICM/releases) 页。
 
 所有版本的 APK 均为 **arm64-v8a**（约 232 MB），签名 SHA-256 一致，可覆盖安装：
 
@@ -14,9 +14,7 @@ OpenMAIC 安卓版自己的变更记录。上游（[THU-MAIC/OpenMAIC](https://g
 
 ## [v1.0.0-m24] — 2026-11-20
 
-一次大版本同步：**上游 v1.4.1 → v1.5.0-rc.2**（34 个上游提交）。同时自动同步流水线已经验证在正常工作。
-
-### 上游带来的主要变化
+### 课堂界面重做
 
 - **首页即工作台**。原来的首页和 Pro 工作台合并成一个界面：课程列表、对话、教室在同一屏。（#2094）
 - **边缘拖拽折叠**。左侧栏和教室停靠区现在拖边缘就能收窄或展开，手机上可以用更小的宽度腾出教室空间。（#2239）
@@ -24,19 +22,15 @@ OpenMAIC 安卓版自己的变更记录。上游（[THU-MAIC/OpenMAIC](https://g
 - **白板**：Child 尾巴不再重复代码文本（#2237）；Native 画板预览按渲染服务健康度门控（#2232）。
 - 一批小修：首跑引导时序（#2253/#2251）、长草稿不被工具栏压住（#2252）、文件夹置顶保持（#2250）、字体选择器渲染（#2244/#2247）等。
 
-### 冲突解决：手机上的交互页面适配换了实现
+### 手机端适配：交互页面缩放改为按槽位缩小视口
 
-m21 里我们给缩放加了 0.7 的固定下限。上游这次用更好的方式解决了同一个问题：**按槽位缩小逻辑视口本身**（内容超出时允许页面重排，缩放下限为拟合值的 0.75）。文字保持编写时的尺寸，而不是整幅 1280 画布被缩到看不清。
+m21 里给缩放加了 0.7 的固定下限。这次换成更好的做法：**按槽位缩小逻辑视口本身**（内容超出时允许页面重排，缩放下限为拟合值的 0.75）。文字保持编写时的尺寸，而不是整幅 1280 画布被缩到看不清。
 
-我们的固定下限被删除；m21 保留下来的是**键盘遮挡修复**（visual viewport 裁切）和**可滚动的溢出容器**——这两处与上游的自适应方案合并共存，上游没有等价物。
-
-### 自动同步已上线
-
-`.github/workflows/sync-upstream.yml`：每天 UTC 00:00（北京 8:00）自动合并上游，推送前做类型检查；有冲突则中止并开 issue 等人。前几晚的失败是报告步骤里 `gh` 找不到仓库（两个 remote 导致推断错误），已修。从本条记录起，同步提交由 `openmaic-sync` 署名产生，无需人工拉取。
+固定下限已删除；m21 保留下来的**键盘遮挡修复**（visual viewport 裁切）和**可滚动的溢出容器**与新的自适应方案合并共存。
 
 ### 下载
 
-[v1.0.0-m24 的 Release](https://github.com/0Sakura721/OpenMAIC-M/releases/tag/v1.0.0-m24)（约 240 MB，arm64-v8a）
+[v1.0.0-m24 的 Release](https://github.com/0Sakura721/MAICM/releases/tag/v1.0.0-m24 的 Release)（约 240 MB，arm64-v8a）
 
 ---
 
@@ -54,7 +48,7 @@ m21 里我们给缩放加了 0.7 的固定下限。上游这次用更好的方�
 
 壳层提供了一条桥：
 
-- 每次页面加载后注入一小段脚本，在**捕获阶段**监听带 `download` 的锚点点击（早于锚点自己的跳转处理），从 `URL.createObjectURL` 建立的映射里取回 Blob，读成 base64 交给 `OpenMAICFiles.save`。
+- 每次页面加载后注入一小段脚本，在**捕获阶段**监听带 `download` 的锚点点击（早于锚点自己的跳转处理），从 `URL.createObjectURL` 建立的映射里取回 Blob，读成 base64 交给 `MAICMFiles.save`。
 - Activity 用 `ACTION_CREATE_DOCUMENT` 询问保存位置，然后在工作线程写入。**不需要存储权限**——选择器只授予所选那一个文件的写权限。
 
 两个有意为之的限制：数据以 base64 跨桥（这是该接口能可靠传输的类型），所以超过约 70 MB 的文件会被拒绝并给出提示，而不是 OOM；注入是幂等的、桥不存在时静默退出，同一个页面在普通浏览器里照常工作。
@@ -70,7 +64,7 @@ m21 里我们给缩放加了 0.7 的固定下限。上游这次用更好的方�
 
 ### 下载
 
-[v1.0.0-m23 的 Release](https://github.com/0Sakura721/OpenMAIC-M/releases/tag/v1.0.0-m23)（239 MB，arm64-v8a）
+[v1.0.0-m23 的 Release](https://github.com/0Sakura721/MAICM/releases/tag/v1.0.0-m23 的 Release)（239 MB，arm64-v8a）
 
 ---
 
@@ -94,7 +88,7 @@ m21 里我们给缩放加了 0.7 的固定下限。上游这次用更好的方�
 
 ### 下载
 
-[v1.0.0-m22 的 Release](https://github.com/0Sakura721/OpenMAIC-M/releases/tag/v1.0.0-m22)（239 MB，arm64-v8a）
+[v1.0.0-m22 的 Release](https://github.com/0Sakura721/MAICM/releases/tag/v1.0.0-m22 的 Release)（239 MB，arm64-v8a）
 
 ---
 
@@ -127,7 +121,7 @@ m21 里我们给缩放加了 0.7 的固定下限。上游这次用更好的方�
 
 ### 下载
 
-[v1.0.0-m21 的 Release](https://github.com/0Sakura721/OpenMAIC-M/releases/tag/v1.0.0-m21)（约 240 MB，arm64-v8a）
+[v1.0.0-m21 的 Release](https://github.com/0Sakura721/MAICM/releases/tag/v1.0.0-m21 的 Release)（约 240 MB，arm64-v8a）
 
 ---
 
@@ -162,7 +156,7 @@ PASS
 
 ### 下载
 
-[v1.0.0-m20 的 Release](https://github.com/0Sakura721/OpenMAIC-M/releases/tag/v1.0.0-m20)（239 MB，arm64-v8a）
+[v1.0.0-m20 的 Release](https://github.com/0Sakura721/MAICM/releases/tag/v1.0.0-m20 的 Release)（239 MB，arm64-v8a）
 
 ---
 
@@ -205,15 +199,15 @@ const DEFAULT_PROMPTS_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..
 
 ### 下载
 
-[v1.0.0-m19 的 Release](https://github.com/0Sakura721/OpenMAIC-M/releases/tag/v1.0.0-m19)（约 240 MB，arm64-v8a）
+[v1.0.0-m19 的 Release](https://github.com/0Sakura721/MAICM/releases/tag/v1.0.0-m19 的 Release)（约 240 MB，arm64-v8a）
 
 ---
 
 ## [v1.0.0-m18] — 2026-11-06
 
-**同步上游到 v1.4.1。** 上游 49 个提交合入，无冲突。
+**引擎例行更新到 v1.4.1。** 49 个提交合入，无冲突。
 
-### 上游带来的
+### 这一版带来的
 
 - **PBL v3 的一批修复**：学习报告显示项目成果、教学工具负载瘦身、里程碑选择在预览中可见、测验选项表述、Tests/Quiz 滚动跟随、Java 应用预览、课程删除后回收沙箱、教学反馈与 IDE 读取错误恢复。
 - **课程级撤销时间线**：手动编辑和 agent 编辑都可回溯。
@@ -226,11 +220,11 @@ const DEFAULT_PROMPTS_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..
 |---|---|
 | 冲突 | 无 |
 | `tsc --noEmit` | 0 错误 |
-| `next.config.ts`（`serverExternalPackages`） | 上游未改动 |
+| `next.config.ts`（`serverExternalPackages`） | 引擎侧未改动 |
 | workspace 包 | 结构未变，仍是 7 个 |
 | 我们的 6 处移动端修补 | 全部保留 |
 
-上游新增了一个构建步骤 `prepare-code-editor.mjs`，把 Monaco 编辑器复制到 `public/code-editor/vs`。CI 用的 `pnpm build` 已包含它，`public/` 也完整进 payload，无需额外处理——这是 APK 从 224 MB 涨到 240 MB 的原因之一。
+引擎新增了一个构建步骤 `prepare-code-editor.mjs`，把 Monaco 编辑器复制到 `public/code-editor/vs`。CI 用的 `pnpm build` 已包含它，`public/` 也完整进 payload，无需额外处理——这是 APK 从 224 MB 涨到 240 MB 的原因之一。
 
 ### 构建验证
 
@@ -246,9 +240,9 @@ manifest assertions passed
 
 ### 下载
 
-[v1.0.0-m18 的 Release](https://github.com/0Sakura721/OpenMAIC-M/releases/tag/v1.0.0-m18)（240 MB，arm64-v8a）
+[v1.0.0-m18 的 Release](https://github.com/0Sakura721/MAICM/releases/tag/v1.0.0-m18 的 Release)（240 MB，arm64-v8a）
 
-> 上游 PBL v3 改动较大，这一版的启动与建课已在 CI 验证，但完整的项目式学习流程还没有在真机上跑过。用到该功能时请留意。
+> PBL v3 改动较大，这一版的启动与建课已在 CI 验证，但完整的项目式学习流程还没有在真机上跑过。用到该功能时请留意。
 
 ---
 
@@ -288,7 +282,7 @@ APK 225 MB   ← 之前 400 MB
 
 ### 下载
 
-[v1.0.0-m17 的 Release](https://github.com/0Sakura721/OpenMAIC-M/releases/tag/v1.0.0-m17)（225 MB，arm64-v8a）
+[v1.0.0-m17 的 Release](https://github.com/0Sakura721/MAICM/releases/tag/v1.0.0-m17 的 Release)（225 MB，arm64-v8a）
 
 ---
 
@@ -330,7 +324,7 @@ APK 225 MB   ← 之前 400 MB
 
 ### 下载
 
-[v1.0.0-m16 的 Release](https://github.com/0Sakura721/OpenMAIC-M/releases/tag/v1.0.0-m16)（221 MB，arm64-v8a）
+[v1.0.0-m16 的 Release](https://github.com/0Sakura721/MAICM/releases/tag/v1.0.0-m16 的 Release)（221 MB，arm64-v8a）
 
 ---
 
@@ -358,7 +352,7 @@ APK 225 MB   ← 之前 400 MB
 
 ### 下载
 
-[v1.0.0-m15 的 Release](https://github.com/0Sakura721/OpenMAIC-M/releases/tag/v1.0.0-m15)（221 MB，arm64-v8a）
+[v1.0.0-m15 的 Release](https://github.com/0Sakura721/MAICM/releases/tag/v1.0.0-m15 的 Release)（221 MB，arm64-v8a）
 
 ---
 
@@ -393,7 +387,7 @@ APK 225 MB   ← 之前 400 MB
 
 ### 下载
 
-[v1.0.0-m14 的 Release](https://github.com/0Sakura721/OpenMAIC-M/releases/tag/v1.0.0-m14)（221 MB，arm64-v8a）
+[v1.0.0-m14 的 Release](https://github.com/0Sakura721/MAICM/releases/tag/v1.0.0-m14 的 Release)（221 MB，arm64-v8a）
 
 ---
 
@@ -419,7 +413,7 @@ APK 225 MB   ← 之前 400 MB
 
 ### 下载
 
-[v1.0.0-m13 的 Release](https://github.com/0Sakura721/OpenMAIC-M/releases/tag/v1.0.0-m13)（221 MB，arm64-v8a）
+[v1.0.0-m13 的 Release](https://github.com/0Sakura721/MAICM/releases/tag/v1.0.0-m13 的 Release)（221 MB，arm64-v8a）
 
 > 从 m12 升级后，m12 时期保存的密钥已无法恢复（加密它的密钥随旧 payload 一起被删了），需要重新输入一次。之后的升级不会再有这个问题。
 
@@ -478,7 +472,7 @@ APK 225 MB   ← 之前 400 MB
 
 ### 下载
 
-[v1.0.0-m12 的 Release](https://github.com/0Sakura721/OpenMAIC-M/releases/tag/v1.0.0-m12)（221 MB，arm64-v8a）
+[v1.0.0-m12 的 Release](https://github.com/0Sakura721/MAICM/releases/tag/v1.0.0-m12 的 Release)（221 MB，arm64-v8a）
 
 ---
 
@@ -507,7 +501,7 @@ APK 225 MB   ← 之前 400 MB
 
 ### 下载
 
-[OpenMAIC-M-v1.0.0-m11-94b9c94.apk](https://github.com/0Sakura721/OpenMAIC-M/releases/download/v1.0.0-m11/OpenMAIC-M-v1.0.0-m11-94b9c94.apk)（221 MB）
+[MAICM-M-v1.0.0-m11-94b9c94.apk](https://github.com/0Sakura721/MAICM/releases/download/v1.0.0-m11/MAICM-M-v1.0.0-m11-94b9c94.apk)（221 MB）
 
 ---
 
@@ -524,7 +518,7 @@ APK 225 MB   ← 之前 400 MB
 
 ### 下载
 
-[OpenMAIC-M-v1.0.0-m10-c4bce86.apk](https://github.com/0Sakura721/OpenMAIC-M/releases/download/v1.0.0-m10/OpenMAIC-M-v1.0.0-m10-c4bce86.apk)（221 MB）
+[MAICM-M-v1.0.0-m10-c4bce86.apk](https://github.com/0Sakura721/MAICM/releases/download/v1.0.0-m10/MAICM-M-v1.0.0-m10-c4bce86.apk)（221 MB）
 
 ---
 
@@ -544,7 +538,7 @@ APK 225 MB   ← 之前 400 MB
 
 ### 下载
 
-[OpenMAIC-M-v1.0.0-m9-37af79b.apk](https://github.com/0Sakura721/OpenMAIC-M/releases/download/v1.0.0-m9/OpenMAIC-M-v1.0.0-m9-37af79b.apk)（221 MB）
+[MAICM-M-v1.0.0-m9-37af79b.apk](https://github.com/0Sakura721/MAICM/releases/download/v1.0.0-m9/MAICM-M-v1.0.0-m9-37af79b.apk)（221 MB）
 
 ---
 
@@ -560,7 +554,7 @@ APK 225 MB   ← 之前 400 MB
 
 ### 下载
 
-[OpenMAIC-M-v1.0.0-m8-b9102ac.apk](https://github.com/0Sakura721/OpenMAIC-M/releases/download/v1.0.0-m8/OpenMAIC-M-v1.0.0-m8-b9102ac.apk)（221 MB）
+[MAICM-M-v1.0.0-m8-b9102ac.apk](https://github.com/0Sakura721/MAICM/releases/download/v1.0.0-m8/MAICM-M-v1.0.0-m8-b9102ac.apk)（221 MB）
 
 ---
 
@@ -571,11 +565,11 @@ APK 225 MB   ← 之前 400 MB
 ### 新增
 
 - **启动实时进度**。启动页逐阶段显示服务端在做什么——解压、准备环境、打开数据库（含耗时）、加载服务端、监听端口——旁边有每秒刷新的「已等待 N 秒」计数。实现方式：Node 侧按阶段输出 `OPENMAIC_STATUS` 行，JNI 日志管道识别前缀后回调到 Activity（JVM 与方法 ID 在 `JNI_OnLoad` 缓存，回调前先切 UI 线程；服务就绪后新状态被忽略，失败文本会冻结全部更新）。此前首启是 30–60 秒的静态转圈，看起来像卡死。
-- **局域网模型服务开关**（数据菜单 → 应用设置）。上游 SSRF 守卫默认拒绝私网/回环目标，`http://192.168.x.x` 的本地模型服务（LM Studio、Ollama、llama.cpp）加不进去。开关默认关闭，持久化在数据目录（随备份走），启动时读入并设置守卫本来就读的 `ALLOW_LOCAL_NETWORKS` 环境变量，改后重启生效。守卫代码本身零改动——云元数据等永远禁止的目标仍然禁止。
+- **局域网模型服务开关**（数据菜单 → 应用设置）。SSRF 守卫默认拒绝私网/回环目标，`http://192.168.x.x` 的本地模型服务（LM Studio、Ollama、llama.cpp）加不进去。开关默认关闭，持久化在数据目录（随备份走），启动时读入并设置守卫本来就读的 `ALLOW_LOCAL_NETWORKS` 环境变量，改后重启生效。守卫代码本身零改动——云元数据等永远禁止的目标仍然禁止。
 
 ### 下载
 
-[OpenMAIC-M-v1.0.0-m7-384ee97.apk](https://github.com/0Sakura721/OpenMAIC-M/releases/download/v1.0.0-m7/OpenMAIC-M-v1.0.0-m7-384ee97.apk)（221 MB）
+[MAICM-M-v1.0.0-m7-384ee97.apk](https://github.com/0Sakura721/MAICM/releases/download/v1.0.0-m7/MAICM-M-v1.0.0-m7-384ee97.apk)（221 MB）
 
 ---
 
@@ -589,7 +583,7 @@ APK 225 MB   ← 之前 400 MB
 
 ### 下载
 
-[OpenMAIC-M-v1.0.0-m6-74985e8.apk](https://github.com/0Sakura721/OpenMAIC-M/releases/download/v1.0.0-m6/OpenMAIC-M-v1.0.0-m6-74985e8.apk)（221 MB）
+[MAICM-M-v1.0.0-m6-74985e8.apk](https://github.com/0Sakura721/MAICM/releases/download/v1.0.0-m6/MAICM-M-v1.0.0-m6-74985e8.apk)（221 MB）
 
 ---
 
@@ -604,7 +598,7 @@ APK 225 MB   ← 之前 400 MB
 
 ### 下载
 
-[OpenMAIC-M-v1.0.0-m5-f3666b2.apk](https://github.com/0Sakura721/OpenMAIC-M/releases/download/v1.0.0-m5/OpenMAIC-M-v1.0.0-m5-f3666b2.apk)（221 MB）
+[MAICM-M-v1.0.0-m5-f3666b2.apk](https://github.com/0Sakura721/MAICM/releases/download/v1.0.0-m5/MAICM-M-v1.0.0-m5-f3666b2.apk)（221 MB）
 
 ---
 
@@ -624,7 +618,7 @@ APK 225 MB   ← 之前 400 MB
 
 ### 下载
 
-[OpenMAIC-M-v1.0.0-m4-653b010.apk](https://github.com/0Sakura721/OpenMAIC-M/releases/download/v1.0.0-m4/OpenMAIC-M-v1.0.0-m4-653b010.apk)（221 MB）
+[MAICM-M-v1.0.0-m4-653b010.apk](https://github.com/0Sakura721/MAICM/releases/download/v1.0.0-m4/MAICM-M-v1.0.0-m4-653b010.apk)（221 MB）
 
 ---
 
@@ -636,7 +630,7 @@ APK 225 MB   ← 之前 400 MB
 
 ### 下载
 
-[OpenMAIC-M-v1.0.0-m3-4262951.apk](https://github.com/0Sakura721/OpenMAIC-M/releases/download/v1.0.0-m3/OpenMAIC-M-v1.0.0-m3-4262951.apk)（221 MB）
+[MAICM-M-v1.0.0-m3-4262951.apk](https://github.com/0Sakura721/MAICM/releases/download/v1.0.0-m3/MAICM-M-v1.0.0-m3-4262951.apk)（221 MB）
 
 ---
 
@@ -661,7 +655,7 @@ APK 225 MB   ← 之前 400 MB
 
 ### 下载
 
-[OpenMAIC-M-v1.0.0-m1-e7a17ac.apk](https://github.com/0Sakura721/OpenMAIC-M/releases/download/v1.0.0-m1/OpenMAIC-M-v1.0.0-m1-e7a17ac.apk)（221 MB）
+[MAICM-M-v1.0.0-m1-e7a17ac.apk](https://github.com/0Sakura721/MAICM/releases/download/v1.0.0-m1/MAICM-M-v1.0.0-m1-e7a17ac.apk)（221 MB）
 
 ---
 

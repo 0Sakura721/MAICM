@@ -18,8 +18,8 @@ import {
   upsertIssue,
 } from './maintainer-digest.mjs';
 
-const repo = { owner: 'THU-MAIC', repo: 'OpenMAIC' };
-const repoName = 'THU-MAIC/OpenMAIC';
+const repo = { owner: '0Sakura721', repo: 'MAICM' };
+const repoName = '0Sakura721/MAICM';
 const NOW = Date.parse('2026-11-16T12:00:00Z');
 const DAY = 24 * 60 * 60 * 1000;
 const ago = (ms) => new Date(NOW - ms).toISOString();
@@ -27,7 +27,7 @@ const ago = (ms) => new Date(NOW - ms).toISOString();
 const makeIssue = (number, { labels = [], assignees = [], events = [], ...extras } = {}) => ({
   number,
   title: `Issue ${number}`,
-  url: `https://github.com/THU-MAIC/OpenMAIC/issues/${number}`,
+  url: `https://github.com/0Sakura721/MAICM/issues/${number}`,
   createdAt: ago((100 - number) * DAY),
   isPinned: false,
   author: { login: `author${number}`, __typename: 'User' },
@@ -67,7 +67,7 @@ const codexThread = (isResolved) => ({
 const makePr = (number, { reviews = [], threads = [], labels = [], ...extras } = {}) => ({
   number,
   title: `PR ${number}`,
-  url: `https://github.com/THU-MAIC/OpenMAIC/pull/${number}`,
+  url: `https://github.com/0Sakura721/MAICM/pull/${number}`,
   isDraft: false,
   mergeable: 'MERGEABLE',
   createdAt: ago(10 * DAY),
@@ -254,7 +254,7 @@ function fakeClient({ issues = [], prs = [], existing = [] }) {
     async request(route, params) {
       if (route === 'GET /repos/{owner}/{repo}/issues') return { data: existing };
       writes.push({ route, params });
-      return { data: { number: 999, html_url: 'https://github.com/THU-MAIC/OpenMAIC/issues/999' } };
+      return { data: { number: 999, html_url: 'https://github.com/0Sakura721/MAICM/issues/999' } };
     },
   };
 }
@@ -272,14 +272,14 @@ test('dry runs never write; apply updates the marked issue in place or creates o
     {
       number: 7,
       body: `${MARKER}\nold`,
-      html_url: 'https://github.com/THU-MAIC/OpenMAIC/issues/7',
+      html_url: 'https://github.com/0Sakura721/MAICM/issues/7',
     },
   ];
   const update = fakeClient({ existing });
   assert.deepEqual(await upsertIssue(update, repo, 'body'), {
     action: 'updated',
     number: 7,
-    url: 'https://github.com/THU-MAIC/OpenMAIC/issues/7',
+    url: 'https://github.com/0Sakura721/MAICM/issues/7',
   });
   assert.deepEqual(update.writes, [
     {

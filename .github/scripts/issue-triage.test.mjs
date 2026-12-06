@@ -16,7 +16,7 @@ import {
   validateResult,
 } from './issue-triage.mjs';
 
-const repo = { owner: 'THU-MAIC', repo: 'OpenMAIC' };
+const repo = { owner: '0Sakura721', repo: 'MAICM' };
 const files = new Set(['lib/hooks/use-discussion-tts.ts']);
 const available = [
   'bug',
@@ -38,7 +38,7 @@ const makeIssue = (number = 1434, extras = {}) => ({
   comments: 0,
   updated_at: '2026-09-09T00:00:00Z',
   user: { login: 'reporter', type: 'User' },
-  url: `https://api.github.com/repos/THU-MAIC/OpenMAIC/issues/${number}`,
+  url: `https://api.github.com/repos/0Sakura721/MAICM/issues/${number}`,
   ...extras,
 });
 const makeComment = (extras = {}) => ({
@@ -57,7 +57,7 @@ const makeThread = (extras = {}) => ({
   ...extras,
 });
 const makeContext = (thread = makeThread(), extras = {}) => ({
-  repository: 'THU-MAIC/OpenMAIC',
+  repository: '0Sakura721/MAICM',
   sha: '29735f10d0081859ac3db1a50a0cc92f46436004',
   fingerprint: fingerprint(thread),
   issue: { ...thread.issue, labels: thread.issue.labels.map((l) => l.name) },
@@ -377,14 +377,14 @@ test('feature requests and questions are pointed to Discussions; bugs are not', 
   const feature = comment('enhancement');
   assert.ok(
     feature.includes(
-      '[Discussions → Ideas](https://github.com/THU-MAIC/OpenMAIC/discussions/new?category=ideas)',
+      '[Discussions → Ideas](https://github.com/0Sakura721/MAICM/discussions/new?category=ideas)',
     ),
   );
   assert.ok(!feature.includes('category=q-a'));
   const question = comment('question');
   assert.ok(
     question.includes(
-      '[Discussions → Q&A](https://github.com/THU-MAIC/OpenMAIC/discussions/new?category=q-a)',
+      '[Discussions → Q&A](https://github.com/0Sakura721/MAICM/discussions/new?category=q-a)',
     ),
   );
   assert.ok(!comment('bug', 'investigate').includes('/discussions/'));

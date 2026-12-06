@@ -180,11 +180,11 @@ class GuideCourseParsingTest {
     }
 
     @Test
-    fun `the document carries no upstream brand left over`() {
-        // The tour is a course document exported by the app, and it was imported
-        // from upstream — so it arrived carrying "OpenMAIC" in its stage
-        // description, its first scene's title and that scene's headline text.
-        // Those are the first words a new user reads, on a product called MAICM.
+    fun `the document carries no retired product name`() {
+        // The tour is a course document exported from an earlier draft of this
+        // product, so it arrived carrying the old name in its stage description,
+        // its first scene's title and that scene's headline text. Those are the
+        // first words a new user reads, and they have to match the app.
         //
         // Re-exporting the tour would bring the old name back, which is why this
         // is a test rather than a one-time edit. The brand lives in

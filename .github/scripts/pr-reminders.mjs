@@ -799,7 +799,7 @@ export function fetchClient(token, baseUrl = 'https://api.github.com') {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const token = process.env.GITHUB_TOKEN;
   if (!token) throw new Error('Set GITHUB_TOKEN (for example: GITHUB_TOKEN=$(gh auth token)).');
-  const [owner, name] = (process.env.GITHUB_REPOSITORY ?? 'THU-MAIC/OpenMAIC').split('/');
+  const [owner, name] = (process.env.GITHUB_REPOSITORY ?? '0Sakura721/MAICM').split('/');
   const result = await run({
     client: fetchClient(token),
     repo: { owner, repo: name },

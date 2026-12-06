@@ -2,12 +2,12 @@
 
 ## Critical Boundary
 
-OpenMAIC generation does not automatically reuse the OpenClaw agent's current model or API key.
+MAICM generation does not automatically reuse the OpenClaw agent's current model or API key.
 
-OpenMAIC resolves every model and key on the server, from its own model configuration:
+MAICM resolves every model and key on the server, from its own model configuration:
 
 - `openmaic.yml` (written by the operator; path overridable with `OPENMAIC_CONFIG`) declares providers and assigns models to capability slots. Keys stay in `.env.local` and are referenced from the file as `${VAR}`.
-- The model settings in the OpenMAIC web app (**Settings → Token Plan**, **Model Services** and **Course Model Config**) edit the slots and providers `openmaic.yml` leaves open, for the current workspace.
+- The model settings in the MAICM web app (**Settings → Token Plan**, **Model Services** and **Course Model Config**) edit the slots and providers `openmaic.yml` leaves open, for the current workspace.
 
 This skill does not rely on runtime overrides for model, provider, API key, base URL, or provider type. The old request headers (`x-model`, `x-api-key`, `x-base-url`, `x-model-routes`, `x-*-provider`, …) return HTTP 400 starting in 1.6.0.
 
@@ -94,7 +94,7 @@ Same shape for `openai` (`OPENAI_API_KEY`), `anthropic`, `deepseek`, `qwen`, `gl
 
 ### 3. Web App Only
 
-For a personal install where the user does not want to edit files: start OpenMAIC, open **Settings → Token Plan** and enter a plan key, or **Settings → Model Services** and enter a service key. The key is entered in the browser, stored encrypted on the server, and never shown again. Nothing to edit in `openmaic.yml`.
+For a personal install where the user does not want to edit files: start MAICM, open **Settings → Token Plan** and enter a plan key, or **Settings → Model Services** and enter a service key. The key is entered in the browser, stored encrypted on the server, and never shown again. Nothing to edit in `openmaic.yml`.
 
 ### 4. Existing Environment-Variable Setups
 
@@ -155,7 +155,7 @@ These are all optional. Classroom generation works without them — they only un
 
 Example phrasing the agent can adapt:
 
-- "I recommend configuring OpenMAIC with `openmaic.yml`: copy `openmaic.example.yml`, keep your key in `.env.local`, and tell me when you're done."
+- "I recommend configuring MAICM with `openmaic.yml`: copy `openmaic.example.yml`, keep your key in `.env.local`, and tell me when you're done."
 - "For the least setup, one token plan key covers chat, images, narration, video and search. If you already have an Anthropic or Google key, a single `llm` line is enough. Which path do you want?"
 
 The "do not ask for the key in chat / do not offer to write it" rules are covered in [Interaction Flow](#interaction-flow) above — do not open by requesting the key.

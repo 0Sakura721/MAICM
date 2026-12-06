@@ -31,7 +31,7 @@ name: Publish @openmaic packages
 #   - a GitHub Environment named `release` whose deployment branch rule allows
 #     ONLY `main`
 #   - npm trusted publishing on every @openmaic/* package: GitHub Actions,
-#     repository THU-MAIC/OpenMAIC, workflow `publish-packages.yml`, environment
+#     repository 0Sakura721/MAICM, workflow `publish-packages.yml`, environment
 #     `release`, with "Allow npm publish" enabled (this job runs `npm publish`;
 #     without it npm only accepts staged publishes). The publish job
 #     authenticates with a short-lived OIDC credential issued for that exact

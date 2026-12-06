@@ -1,10 +1,10 @@
-# Maintaining OpenMAIC
+# Maintaining MAICM
 
 How maintainers run the issue tracker. Contributor-facing rules are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Issue lifecycle
 
-Issues are for bugs. Feature ideas go to [Discussions → Ideas](https://github.com/THU-MAIC/OpenMAIC/discussions/categories/ideas) and usage questions to [Discussions → Q&A](https://github.com/THU-MAIC/OpenMAIC/discussions/categories/q-a); an accepted idea becomes an issue.
+Issues are for bugs. Feature ideas go to [Discussions → Ideas](https://github.com/0Sakura721/MAICM/discussions/categories/ideas) and usage questions to [Discussions → Q&A](https://github.com/0Sakura721/MAICM/discussions/categories/q-a); an accepted idea becomes an issue.
 
 Every open issue is in exactly one state, read from its assignee, its status label and whether it is open:
 
@@ -25,13 +25,13 @@ Triage has only four outcomes: **accept** (assign, or `help wanted`), **needs in
 
 The [Maintainer Sweep Digest](.github/workflows/maintainer-digest.yml) updates a single issue titled "Maintainer sweep" every Monday with the lists below. Work through them in order:
 
-1. **Untriaged issues**, oldest first: give each one of the four outcomes. [Search](https://github.com/THU-MAIC/OpenMAIC/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+-linked%3Apr+-label%3A%22status%3Aneeds-info%22+-label%3A%22status%3Ablocked%22+-label%3A%22help+wanted%22+sort%3Acreated-asc)
-2. **Blocked** (`status:blocked`): is the decision made? If so, accept or close. [Search](https://github.com/THU-MAIC/OpenMAIC/issues?q=is%3Aissue+is%3Aopen+label%3A%22status%3Ablocked%22+sort%3Acreated-asc)
-3. **Needs info that got a reply**: the bot removes the label, so these come back as untriaged; the digest also lists any still labelled. [Search](https://github.com/THU-MAIC/OpenMAIC/issues?q=is%3Aissue+is%3Aopen+label%3A%22status%3Aneeds-info%22+sort%3Aupdated-desc)
-4. **Pull requests ready for review**: not a draft, no conflicts, CI green, every Codex review thread resolved, and no maintainer review since the latest push. [Search](https://github.com/THU-MAIC/OpenMAIC/pulls?q=is%3Apr+is%3Aopen+draft%3Afalse+status%3Asuccess+sort%3Aupdated-asc)
-5. **Provider PRs awaiting a decision** (`area:providers`, from contributors, no maintainer review yet): accept or decline within 7 days of opening, before code review. Accept only with a real call against the provider and a named maintainer for the integration. [Search](https://github.com/THU-MAIC/OpenMAIC/pulls?q=is%3Apr+is%3Aopen+draft%3Afalse+label%3Aarea%3Aproviders+sort%3Acreated-asc)
+1. **Untriaged issues**, oldest first: give each one of the four outcomes. [Search](https://github.com/0Sakura721/MAICM/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+-linked%3Apr+-label%3A%22status%3Aneeds-info%22+-label%3A%22status%3Ablocked%22+-label%3A%22help+wanted%22+sort%3Acreated-asc)
+2. **Blocked** (`status:blocked`): is the decision made? If so, accept or close. [Search](https://github.com/0Sakura721/MAICM/issues?q=is%3Aissue+is%3Aopen+label%3A%22status%3Ablocked%22+sort%3Acreated-asc)
+3. **Needs info that got a reply**: the bot removes the label, so these come back as untriaged; the digest also lists any still labelled. [Search](https://github.com/0Sakura721/MAICM/issues?q=is%3Aissue+is%3Aopen+label%3A%22status%3Aneeds-info%22+sort%3Aupdated-desc)
+4. **Pull requests ready for review**: not a draft, no conflicts, CI green, every Codex review thread resolved, and no maintainer review since the latest push. [Search](https://github.com/0Sakura721/MAICM/pulls?q=is%3Apr+is%3Aopen+draft%3Afalse+status%3Asuccess+sort%3Aupdated-asc)
+5. **Provider PRs awaiting a decision** (`area:providers`, from contributors, no maintainer review yet): accept or decline within 7 days of opening, before code review. Accept only with a real call against the provider and a named maintainer for the integration. [Search](https://github.com/0Sakura721/MAICM/pulls?q=is%3Apr+is%3Aopen+draft%3Afalse+label%3Aarea%3Aproviders+sort%3Acreated-asc)
 
-Useful extra views: [assigned, least recently updated](https://github.com/THU-MAIC/OpenMAIC/issues?q=is%3Aissue+is%3Aopen+-no%3Aassignee+sort%3Aupdated-asc) and [help wanted, least recently updated](https://github.com/THU-MAIC/OpenMAIC/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22+sort%3Aupdated-asc).
+Useful extra views: [assigned, least recently updated](https://github.com/0Sakura721/MAICM/issues?q=is%3Aissue+is%3Aopen+-no%3Aassignee+sort%3Aupdated-asc) and [help wanted, least recently updated](https://github.com/0Sakura721/MAICM/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22+sort%3Aupdated-asc).
 
 ## Bots
 
@@ -66,7 +66,7 @@ Pull request rules (open, non-draft PRs by human authors):
 As part of the release checklist, **close the issues delivered in this release**. Work merged to `main` with `Closes #N` closes its issues automatically; work merged on an integration or release branch does not. For each such PR in the release, close its linked issues as completed with a comment naming the version, for example:
 
 ```sh
-gh pr list --repo THU-MAIC/OpenMAIC --state merged --base <branch> --limit 200 \
+gh pr list --repo 0Sakura721/MAICM --state merged --base <branch> --limit 200 \
   --json number,title,closingIssuesReferences
 ```
 

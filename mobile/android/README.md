@@ -2,7 +2,7 @@
 
 A thin native container around two things that are not Android code:
 
-- the OpenMAIC server (`mobile/runtime/start.mjs`, run by nodejs-mobile)
+- the MAICM server (`mobile/runtime/start.mjs`, run by nodejs-mobile)
 - the page that server serves (loaded by a WebView)
 
 There is no application logic here. If you are looking for how a course is
@@ -31,7 +31,7 @@ into logcat. That line is what to grep for when debugging a device without a
 remote debugger:
 
 ```bash
-adb logcat -s OpenMAICNode OpenMAIC
+adb logcat -s MAICMNode MAICM
 ```
 
 ## Building locally

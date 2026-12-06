@@ -23,7 +23,7 @@ concurrency:
 jobs:
   analyze:
     if: >-
-      github.repository == 'THU-MAIC/OpenMAIC' &&
+      github.repository == '0Sakura721/MAICM' &&
       github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
       (github.event_name == 'workflow_dispatch' ||
        (github.event.issue.user.type != 'Bot' &&

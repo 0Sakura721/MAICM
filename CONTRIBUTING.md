@@ -1,20 +1,20 @@
-# Contributing to OpenMAIC
+# Contributing to MAICM
 
-Thank you for your interest in contributing to OpenMAIC! This guide will help you get started and ensure a smooth collaboration.
+Thank you for your interest in contributing to MAICM! This guide will help you get started and ensure a smooth collaboration.
 
 ## How to Contribute
 
 | Contribution type | What to do |
 | --- | --- |
-| **Bug report** | Open an issue with the [Bug Report](https://github.com/THU-MAIC/OpenMAIC/issues/new?template=bug_report.yml) template |
+| **Bug report** | Open an issue with the [Bug Report](https://github.com/0Sakura721/MAICM/issues/new?template=bug_report.yml) template |
 | **Bug fix or small change** | Open a PR directly (link the issue if one exists) |
 | **Extending existing features** (e.g. adding a new model provider, new TTS engine) | Open a PR directly; see [Provider and Vendor Integrations](#provider-and-vendor-integrations) |
-| **New feature or architecture change** | Needs an accepted issue or a [Discussion](https://github.com/THU-MAIC/OpenMAIC/discussions/categories/ideas) **before** opening a PR |
-| **Feature idea** | Start a thread in [Discussions → Ideas](https://github.com/THU-MAIC/OpenMAIC/discussions/new?category=ideas) |
+| **New feature or architecture change** | Needs an accepted issue or a [Discussion](https://github.com/0Sakura721/MAICM/discussions/categories/ideas) **before** opening a PR |
+| **Feature idea** | Start a thread in [Discussions → Ideas](https://github.com/0Sakura721/MAICM/discussions/new?category=ideas) |
 | **Design / UI change** | Discuss in a GitHub Discussion first — include mockups or screenshots |
 | **Refactor-only PR** | Not accepted unless a maintainer explicitly requests it |
 | **Documentation** | Open a PR directly |
-| **Question** | Ask in [Discussions → Q&A](https://github.com/THU-MAIC/OpenMAIC/discussions/new?category=q-a) so the answer stays searchable; [Discord](https://discord.gg/p8Pf2r3SaG) is there for chat |
+| **Question** | Ask in [Discussions → Q&A](https://github.com/0Sakura721/MAICM/discussions/new?category=q-a) so the answer stays searchable; [Discord](https://github.com/0Sakura721/MAICM/discussions) is there for chat |
 
 Issues are for bugs. Feature ideas and questions go to Discussions; an idea that maintainers accept becomes an issue.
 
@@ -51,8 +51,8 @@ To avoid duplicate effort, please **comment on an issue** to claim it before you
 
 ```bash
 # Clone the repository
-git clone https://github.com/THU-MAIC/OpenMAIC.git
-cd OpenMAIC
+git clone https://github.com/0Sakura721/MAICM.git
+cd MAICM
 
 # Install dependencies
 pnpm install
@@ -229,7 +229,7 @@ AI-assisted PRs are held to the same quality standard as any other PR. Community
 ## Project Structure
 
 ```
-OpenMAIC/
+MAICM/
 ├── app/              # Next.js app router pages and API routes
 ├── components/       # React components
 ├── lib/              # Shared utilities and core logic (i18n in lib/i18n/locales/)
@@ -240,7 +240,7 @@ OpenMAIC/
 
 ## Reporting Bugs
 
-Use the [Bug Report](https://github.com/THU-MAIC/OpenMAIC/issues/new?template=bug_report.yml) issue template. Include:
+Use the [Bug Report](https://github.com/0Sakura721/MAICM/issues/new?template=bug_report.yml) issue template. Include:
 
 - Steps to reproduce
 - Expected vs. actual behavior
@@ -249,12 +249,12 @@ Use the [Bug Report](https://github.com/THU-MAIC/OpenMAIC/issues/new?template=bu
 
 ## Requesting Features
 
-Start a thread in [Discussions → Ideas](https://github.com/THU-MAIC/OpenMAIC/discussions/new?category=ideas) with the problem you want solved and what a good outcome looks like. Issues are reserved for bugs and for ideas that maintainers have accepted.
+Start a thread in [Discussions → Ideas](https://github.com/0Sakura721/MAICM/discussions/new?category=ideas) with the problem you want solved and what a good outcome looks like. Issues are reserved for bugs and for ideas that maintainers have accepted.
 
 ## Security Vulnerabilities
 
-Please report security vulnerabilities through [GitHub Security Advisories](https://github.com/THU-MAIC/OpenMAIC/security/advisories/new). **Do not** open a public issue for security vulnerabilities.
+Please report security vulnerabilities through [GitHub Security Advisories](https://github.com/0Sakura721/MAICM/security/advisories/new). **Do not** open a public issue for security vulnerabilities.
 
 ## License
 
-By contributing to OpenMAIC, you agree that your contributions will be licensed under the [MIT License](LICENSE).
+By contributing to MAICM, you agree that your contributions will be licensed under the [MIT License](LICENSE).

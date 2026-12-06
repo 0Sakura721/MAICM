@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The monochrome layer for Android 13+ themed icons.
+
+     Themed icons ignore the coloured background and tint a single silhouette with
+     the user's chosen palette, so this layer must be the *shape alone* — no
+     background, no fills that depend on the tile, and no translucent strokes
+     (the system applies its own alpha). A white silhouette works because the
+     launcher discards this colour and replaces it with the theme colour; what
+     matters is the coverage.
+
+     Without this layer the launcher synthesises one from the foreground drawable.
+     For a mark made of thin strokes on a transparent interior that synthesis
+     produces a faint, broken outline, which is the "unclear in dark mode" case:
+     the tile goes dark, the synthesised silhouette all but disappears. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Solid body: themed icons need area, not lines. Same hexagon as the
+         foreground, filled rather than stroked. -->
+    <path
+        android:pathData="M54,24 L80,39 L80,69 L54,84 L28,69 L28,39 Z"
+        android:fillColor="#FFFFFF" />
+    <!-- The cube's interior edges, cut back out of the silhouette. -->
+    <path
+        android:pathData="M54,54 L54,24 M54,54 L80,69 M54,54 L28,69"
+        android:strokeColor="#000000"
+        android:strokeWidth="4.4"
+        android:strokeLineCap="round"
+        android:fillColor="@android:color/transparent" />
+</vector>

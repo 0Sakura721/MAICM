@@ -2,7 +2,7 @@
   "date": "2026-10-26",
   "branch": "fix/1995-sandbox-lifecycle",
   "pullRequest": 2011,
-  "review": "https://github.com/THU-MAIC/OpenMAIC/pull/2011#pullrequestreview-5646698265",
+  "review": "https://github.com/0Sakura721/MAICM/pull/2011#pullrequestreview-5646698265",
   "base": "8f737ad715647304156f6377e0bf5bdb3705faec",
   "previousHead": "27e785bf3016efce5db5e1854d89e7c8364ed863",
   "scope": "The review's P1 and all six P2s; historical cloud/timing evidence remains unchanged.",

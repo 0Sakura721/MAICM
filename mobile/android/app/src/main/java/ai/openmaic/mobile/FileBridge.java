@@ -30,7 +30,7 @@ import java.io.OutputStream;
  */
 final class FileBridge {
 
-    private static final String TAG = "OpenMAIC";
+    private static final String TAG = "MAICM";
 
     /** Where the pending write goes. Set by {@link #save}, consumed by {@link #put}. */
     private static byte[] pending;

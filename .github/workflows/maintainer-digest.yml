@@ -29,7 +29,7 @@ concurrency:
 
 jobs:
   digest:
-    if: github.repository == 'THU-MAIC/OpenMAIC'
+    if: github.repository == '0Sakura721/MAICM'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

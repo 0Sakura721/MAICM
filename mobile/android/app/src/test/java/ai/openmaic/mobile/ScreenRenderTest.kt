@@ -24,9 +24,16 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * reads. The failures these catch are the ones that ship — a blank title that
  * throws inside `Text`, a report that divides by zero on an empty course, a
  * play/pause button that flips a flag the engine never sees.
+ *
+ * `w480dp-h1600dp` rather than the default Robolectric screen: both screens
+ * scroll, and a node below the fold is "exists but is not displayed" to
+ * `assertIsDisplayed`. The assertion that matters is whether the composition
+ * produced the node at all, so the window is made tall enough that scrolling
+ * never enters the picture. Asserting `assertExists` everywhere instead would
+ * hide a real layout bug that pushed a title off screen.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [35], qualifiers = "w480dp-h1600dp")
 class ScreenRenderTest {
 
     @get:Rule
@@ -88,7 +95,7 @@ class ScreenRenderTest {
         compose.onNodeWithText("空课程").assertIsDisplayed()
         compose.onNodeWithText("这门课还没有场景。").assertIsDisplayed()
         // Nothing to clear, so the action is not offered at all.
-        assertEquals(0, compose.onAllNodesWithText("清除这门课的学习记录").fetchSemanticsNodes().size)
+        compose.onAllNodesWithText("清除这门课的学习记录").assertCountEquals(0)
     }
 
     @Test

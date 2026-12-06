@@ -135,6 +135,18 @@ android {
         compose true
     }
 
+    testOptions {
+        unitTests {
+            // Robolectric needs the compiled resources to inflate anything, and
+            // a Compose test resolves `MiuixTheme` against them. Without this the
+            // test run fails at the first composable rather than in a composable.
+            includeAndroidResources = true
+            // `Log` and `Toast` are no-ops on the JVM; returning a default keeps
+            // a composable that logs from failing the test it is not part of.
+            returnDefaultValues = true
+        }
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_21
         targetCompatibility JavaVersion.VERSION_21
@@ -221,6 +233,20 @@ dependencies {
     // will take.
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20250517'
+
+    // Compose on the JVM. The rest of the suite tests parsers, and a parser test
+    // cannot tell you that `SceneCard` throws when its title is null or that the
+    // report's ring divides by zero on an empty course — those need the
+    // composition to actually run.
+    //
+    // Robolectric rather than an emulator: the APK workflow has no device, and an
+    // instrumented test would need one. It provides a real `Canvas`, `Paint` and
+    // resource table, so the composables execute the same code they do on a
+    // phone; what it does not provide is pixels, so this checks layout and state,
+    // not appearance.
+    testImplementation 'org.robolectric:robolectric:4.18.1'
+    testImplementation 'androidx.compose.ui:ui-test-junit4:1.13.0'
+    debugImplementation 'androidx.compose.ui:ui-test-manifest:1.13.0'
 }
 
 /**

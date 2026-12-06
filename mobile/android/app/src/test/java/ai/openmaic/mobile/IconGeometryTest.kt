@@ -152,6 +152,34 @@ class IconGeometryTest {
     }
 
     @Test
+    fun `the icon xml files are parseable`() {
+        // A `--` inside an XML comment is a fatal parse error, and it fails the
+        // *resource* task — `parseReleaseLocalResources` — with a message that
+        // names the file and a row/column rather than the comment. It cost a
+        // build round trip to find, so it is checked here instead: prose in these
+        // files is written with commas, not em dashes.
+        for (name in listOf(
+            "drawable/ic_launcher_foreground.xml",
+            "drawable/ic_launcher_monochrome.xml",
+            "mipmap-anydpi/ic_launcher.xml",
+            "mipmap-anydpi/ic_launcher_round.xml",
+            "mipmap-anydpi-v26/ic_launcher.xml",
+            "mipmap-anydpi-v26/ic_launcher_round.xml",
+        )) {
+            val xml = read(name)
+            for (comment in Regex("<!--([\\s\\S]*?)-->").findAll(xml)) {
+                assertFalse(
+                    "$name has a '--' inside a comment, which is not permitted in XML " +
+                        "and fails resource compilation: ${comment.groupValues[1].take(60)}",
+                    comment.groupValues[1].contains("--"),
+                )
+            }
+            // Unbalanced tags would fail later and less clearly.
+            assertTrue("$name must close its root element", xml.trimEnd().endsWith(">"))
+        }
+    }
+
+    @Test
     fun `the spoke holes reach their vertices`() {
         // The first attempt at this layer hand-wrote the hole coordinates and
         // three of them stopped halfway — 15 units short of the vertices, so the

@@ -18,7 +18,7 @@
      Geometry: the same hexagon as the foreground (radius 30.02 around 54,54)
      inset clear of the 33-unit safe circle, with three spokes 2.2 wide running
      from the centre to alternate vertices. The gaps between them read as the
-     cube's three visible faces once the tile is tinted -- which is the whole
+     cube's three visible faces once the tile is tinted, which is the whole
      point of a themed icon: it must be recognisable as a silhouette. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"

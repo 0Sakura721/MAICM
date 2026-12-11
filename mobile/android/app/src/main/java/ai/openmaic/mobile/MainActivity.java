@@ -898,7 +898,7 @@ public class MainActivity extends ComponentActivity {
                 if (shell != null) {
                     shell.updateStatus("无法创建课程：" + why, true);
                 }
-                Toast.makeText(MainActivity.this, "无法创建课程：" + why, Toast.LENGTH_LONG).show();
+                toast("无法创建课程：" + why);
             });
         }
 

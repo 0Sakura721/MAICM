@@ -168,13 +168,14 @@ class MiuixShellHost(context: Context) {
     /**
      * Typed entry points for the activity.
      *
-     * A `Function1` property setter is awkward from Java — `setOnNotify` already
-     * needed an explicit lambda returning `kotlin.Unit.INSTANCE`, and a
-     * parameterised one is worse. These methods keep the Java side reading as
-     * ordinary setters.
+     * `Consumer<String>` rather than `(String) -> Unit`: a Kotlin function type
+     * maps to `Function1<String, Unit>` on the Java side, and a `void` method
+     * reference does not satisfy it — `setOnNotify` already needed an explicit
+     * lambda returning `kotlin.Unit.INSTANCE` for the same reason. A `Consumer`
+     * keeps the Java side reading as an ordinary setter.
      */
-    fun setGenerateHandler(handler: (String) -> Unit) {
-        onGenerate = handler
+    fun setGenerateHandler(handler: java.util.function.Consumer<String>) {
+        onGenerate = { handler.accept(it) }
     }
 
     fun setSettingsHandler(handler: Runnable) {

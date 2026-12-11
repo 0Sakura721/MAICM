@@ -498,12 +498,20 @@ public class MainActivity extends ComponentActivity {
             public void onPageFinished(WebView view, String url) {
                 if (splash != null && splash.getVisibility() == View.VISIBLE) {
                     splash.setVisibility(View.GONE);
-                    // The web home is the app's home. Launch must not stop at
-                    // a native screen first: the shell is a library, and a
-                    // library with nothing in it is a door with no room behind
-                    // it. Everything native is still reachable — back from the
-                    // web home lands on the shell.
-                    showWeb();
+                    // The native home is the app's home now.
+                    //
+                    // This used to reveal the page: the shell was a library, and
+                    // a library with nothing in it was a door with no room behind
+                    // it, so landing on the web home at least offered something to
+                    // do. The native home has the composer, so that argument no
+                    // longer holds — and revealing the page here would cover the
+                    // home with a website on every launch, no matter what the
+                    // shell drew.
+                    //
+                    // The page still loads underneath: it holds the owner cookie,
+                    // it answers `requestCourses`, and the player and the workbench
+                    // are it. It is simply not what the user sees first.
+                    showShell();
                 }
                 // Ask for the library on every load: the page navigates after a
                 // course is created or deleted, and the shell's list has to

@@ -150,6 +150,29 @@ async function main() {
   // the value itself is never dialled, because `pg` is the PGlite shim.
   process.env.DATABASE_URL ||= 'postgres://pglite@localhost/openmaic';
 
+  // The agent runtime, which is what turns a sentence into a course. Required by
+  // `/workspace`: its entry gate is `isWorkbenchEnabled() && isAgentRuntimeConfigured()`,
+  // so with this off the route answers 307 to `/` and the native home screen's
+  // composer would create a session and then bounce the user back to where they
+  // started. `isAgentRuntimeConfigured` also needs the DATABASE_URL above, which
+  // the line below assumes is already set.
+  //
+  // `||=` rather than `=`: a build that deliberately disables the runtime (an
+  // emulator smoke build, say) can still turn it off by setting the variable
+  // before this runs.
+  process.env.OPENMAIC_AGENT_RUNTIME_ENABLED ||= 'true';
+
+  // The workbench gate. `/workspace` reads this through `isWorkbenchEnabled()`,
+  // and that runs in a **Server Component** — so it reads the variable at
+  // request time rather than the value inlined into the client bundle. Setting
+  // it on `pnpm build` alone was therefore not enough, which is what the route
+  // check caught: a 307 to `/` while the build step had the variable.
+  //
+  // Both places are needed and neither is redundant: the server reads it here,
+  // and `NEXT_PUBLIC_` inlines it into client components that branch on the same
+  // flag. If only one is set, half the app disagrees with the other half.
+  process.env.NEXT_PUBLIC_WORKBENCH_ENABLED ||= 'true';
+
   // --- 2. application environment ---------------------------------------
   // The WebView loads http://127.0.0.1, and a `Secure` cookie is not sent over
   // plain HTTP. Without this the browser mints a fresh anonymous owner on

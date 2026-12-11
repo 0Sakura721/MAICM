@@ -1,4 +1,4 @@
-﻿/**
+/**
  * CI check: does the PGlite-backed `pg` actually boot the application?
  *
  * The Android build replaces node-postgres with `mobile/runtime/pg-pglite.cjs`.
@@ -226,6 +226,29 @@ async function exercisePersistence() {
     );
   }
   log('read back', stages.length, 'stage(s) 鈥?persistence round trip works');
+
+  // The home screen's composer creates a conversation and then opens
+  // `/workspace?session=...`, which is where the run's progress and its
+  // generated scenes appear. That route is gated on
+  // `NEXT_PUBLIC_WORKBENCH_ENABLED`, a value inlined at build time: if the build
+  // step that sets it is removed, the route redirects to `/` and the tap lands
+  // back on the screen it started from — a button that appears to do nothing.
+  //
+  // Checked here rather than by grepping the bundle, because the flag is
+  // inlined as a literal and its name does not survive compilation.
+  const workspace = await call('/workspace', { redirect: 'manual' });
+  const location = workspace.headers.get('location') ?? '';
+  if (workspace.status >= 300 && workspace.status < 400) {
+    throw new Error(
+      `the workspace route redirected (${workspace.status} -> ${location}). ` +
+        'NEXT_PUBLIC_WORKBENCH_ENABLED is not set on the build step, so the native ' +
+        'home screen\'s composer would create a course and then bounce the user back',
+    );
+  }
+  if (!workspace.ok) {
+    throw new Error(`the workspace route responded ${workspace.status}`);
+  }
+  log('workspace route serves (workbench gate is on)');
 }
 
 /**

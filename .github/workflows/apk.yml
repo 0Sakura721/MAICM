@@ -79,6 +79,15 @@ jobs:
         run: pnpm build
         env:
           NODE_OPTIONS: --max-old-space-size=8192
+          # The native home screen creates a conversation and then opens the
+          # workbench on it, which is where a run's progress and its generated
+          # scenes appear. Without this the workspace route redirects to `/`, so
+          # the composer would create a course and then bounce the user back to
+          # where they started — a tap that visibly does nothing.
+          #
+          # `NEXT_PUBLIC_` is inlined at build time, not read at run time, so it
+          # has to be here rather than in the runtime's environment.
+          NEXT_PUBLIC_WORKBENCH_ENABLED: 'true'
 
       - name: Assemble the Android payload
         run: node mobile/scripts/assemble-payload.mjs --out "$RUNNER_TEMP/payload.zip"

@@ -221,6 +221,12 @@ public class MainActivity extends ComponentActivity {
                     toast(message);
                     return kotlin.Unit.INSTANCE;
                 });
+        // The composer on the home screen: the shell hands us the sentence, and
+        // the page makes the request because only it holds the owner cookie.
+        shell.setGenerateHandler(this::generateCourse);
+        // The gear on the home screen opens the same native settings panel the
+        // activity already owns; it was reachable only from the library before.
+        shell.setSettingsHandler(this::showSettingsDialog);
         // Hidden until the first paint: the splash owns the screen while the
         // runtime unpacks, and two loading screens would just compete.
         shell.setVisible(false);
@@ -763,6 +769,62 @@ public class MainActivity extends ComponentActivity {
         if (settingsHandle != null) settingsHandle.setVisibility(View.VISIBLE);
     }
 
+    // ---------------------------------------------------------- course generation
+
+    /**
+     * Start a generation from the sentence typed on the native home screen.
+     *
+     * Runs in the page, not here. `POST /api/agent/sessions` is scoped to the
+     * caller's owner, and that owner is an **HttpOnly** cookie
+     * (`lib/server/identity/anonymous-cookie.ts`). `CookieManager.getCookie()`
+     * cannot see it and an HTTP client in this process would come back owning
+     * nothing — the course would be created for nobody and the library, which
+     * the page lists with its own cookie, would never show it.
+     *
+     * So the request is made by the page and the result is pushed back through
+     * `openmaicNative`, the same arrangement `requestCourses` uses.
+     *
+     * Two steps, because creating the conversation and naming the course are
+     * different acts:
+     *
+     *  1. `POST /api/agent/sessions` with the sentence as `prompt`. The server
+     *     mints the durable session and delivers the message as its first turn,
+     *     so the run is admitted on the ordinary path rather than through a
+     *     second, session-creating one.
+     *  2. The session id becomes the URL the classroom opens on. Opening it
+     *     makes the workbench that conversation, which is where the generated
+     *     scenes appear as they are produced.
+     */
+    private void generateCourse(String prompt) {
+        if (webView == null || prompt == null || prompt.trim().isEmpty()) return;
+        if (shell != null) shell.updateStatus("正在创建课程…", shell.isReady());
+
+        // JSON-escaped rather than interpolated raw: the user's sentence is
+        // arbitrary text, and a quote or a newline in it would otherwise end the
+        // string literal and fail as a syntax error inside the page — a silent
+        // no-op with nothing on screen to explain it.
+        String encoded = JSONObject.quote(prompt.trim());
+        webView.evaluateJavascript(
+                "(function(){"
+                        + "var prompt = " + encoded + ";"
+                        + "fetch('/api/agent/sessions',{"
+                        + "  method:'POST',"
+                        + "  credentials:'same-origin',"
+                        + "  headers:{'Content-Type':'application/json'},"
+                        + "  body:JSON.stringify({prompt:prompt,language:'zh'})"
+                        + "})"
+                        + ".then(function(r){return r.ok?r.json():Promise.reject(new Error('HTTP '+r.status))})"
+                        + ".then(function(s){"
+                        + "  openmaicNative.onGenerationStarted(JSON.stringify({id:s.id,prompt:prompt}));"
+                        + "})"
+                        + ".catch(function(e){"
+                        + "  openmaicNative.onGenerationFailed(String(e && e.message || e));"
+                        + "});"
+                        + "return 'asked';"
+                        + "})()",
+                null);
+    }
+
     // ------------------------------------------------------------ course library
 
     /**
@@ -772,12 +834,71 @@ public class MainActivity extends ComponentActivity {
      * write hops to the UI thread — Compose snapshot state is not safe to touch
      * from anywhere else.
      */
+    /**
+     * Open the workbench on one conversation.
+     *
+     * `?session=` is the page's own deep link — the same one it writes when a
+     * course is opened from the library — so this needs no endpoint of its own.
+     * The workbench is where a run's progress and its generated scenes appear;
+     * there is no native equivalent, and inventing one would mean duplicating
+     * the conversation stream in Kotlin.
+     */
+    private void openSession(String sessionId) {
+        showWeb();
+        if (webView == null) return;
+        webView.loadUrl(START_URL + "workspace?session=" + Uri.encode(sessionId));
+    }
+
     private final class CourseBridge {
         @JavascriptInterface
         public void onCourses(String json) {
             if (json == null) return;
             runOnUiThread(() -> {
                 if (shell != null) shell.onCoursesJson(json);
+            });
+        }
+
+        /**
+         * `{ id, prompt }` once `POST /api/agent/sessions` has minted a session.
+         *
+         * The session is the classroom's address: opening it puts the workbench
+         * on that conversation, which is where generated scenes appear. Landing
+         * there rather than on the library is what makes the tap feel like the
+         * start of the course instead of a detour.
+         */
+        @JavascriptInterface
+        public void onGenerationStarted(String json) {
+            if (json == null) return;
+            String sessionId = "";
+            try {
+                sessionId = new JSONObject(json).optString("id");
+            } catch (Exception ignored) {
+                // A malformed reply still means a session exists; fall through to
+                // the library, which is a worse landing spot but not a dead end.
+            }
+            final String id = sessionId;
+            runOnUiThread(() -> {
+                if (shell != null) shell.updateStatus("课程生成中…", true);
+                if (!id.isEmpty()) {
+                    openSession(id);
+                } else {
+                    showWeb();
+                }
+            });
+        }
+
+        /**
+         * The generation never started. Reported rather than swallowed: the
+         * alternative is a button that appears to do nothing.
+         */
+        @JavascriptInterface
+        public void onGenerationFailed(String reason) {
+            final String why = reason == null ? "" : reason;
+            runOnUiThread(() -> {
+                if (shell != null) {
+                    shell.updateStatus("无法创建课程：" + why, true);
+                }
+                Toast.makeText(MainActivity.this, "无法创建课程：" + why, Toast.LENGTH_LONG).show();
             });
         }
 

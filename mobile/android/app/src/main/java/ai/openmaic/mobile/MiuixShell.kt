@@ -153,6 +153,34 @@ class MiuixShellHost(context: Context) {
     /** Invoked when the user asks for the web surface. Set by the activity. */
     var onOpenWeb: Runnable? = null
 
+    /** Invoked to open the native settings screen. Set by the activity. */
+    var onOpenSettings: Runnable? = null
+
+    /**
+     * Invoked with the text the user typed on the home screen.
+     *
+     * The activity owns this because starting a generation is a cross-surface
+     * operation: it has to reach the page, which holds the owner cookie and the
+     * agent client. The shell only knows a sentence was submitted.
+     */
+    var onGenerate: ((String) -> Unit)? = null
+
+    /**
+     * Typed entry points for the activity.
+     *
+     * A `Function1` property setter is awkward from Java — `setOnNotify` already
+     * needed an explicit lambda returning `kotlin.Unit.INSTANCE`, and a
+     * parameterised one is worse. These methods keep the Java side reading as
+     * ordinary setters.
+     */
+    fun setGenerateHandler(handler: (String) -> Unit) {
+        onGenerate = handler
+    }
+
+    fun setSettingsHandler(handler: Runnable) {
+        onOpenSettings = handler
+    }
+
     /** Invoked to fetch one course's document. Set by the activity. */
     var onRequestCourse: CourseListener? = null
 
@@ -205,6 +233,8 @@ class MiuixShellHost(context: Context) {
                 onOpenReport = ::openReport,
                 onCloseReport = ::closeReport,
                 onClearProgress = ::clearProgress,
+                onGenerate = ::generateCourse,
+                onOpenSettings = { onOpenSettings?.run() },
             )
             }
         }
@@ -219,6 +249,10 @@ class MiuixShellHost(context: Context) {
         statusText = text
         ready = isReady
     }
+
+    /** Whether the local service has answered, for callers outside the composition. */
+    fun isReady(): Boolean = ready
+
 
     /**
      * Receive `GET /api/stages` verbatim.
@@ -425,6 +459,19 @@ class MiuixShellHost(context: Context) {
         showReport = true
     }
 
+    /**
+     * Start generating a course from one sentence.
+     *
+     * The shell cannot do this itself: the owner identity is an HttpOnly cookie
+     * the page holds, so an HTTP client here would create the course under no
+     * owner and the library would come back empty. The activity hands the
+     * sentence to the page instead — see `MainActivity#generateCourse`.
+     */
+    internal fun generateCourse(prompt: String) {
+        if (prompt.isBlank()) return
+        onGenerate?.invoke(prompt.trim())
+    }
+
     /** Leave the report, keeping the course page underneath (the back key). */
     fun closeReport() {
         showReport = false
@@ -612,6 +659,8 @@ private fun ShellContent(
     onOpenReport: () -> Unit,
     onCloseReport: () -> Unit,
     onClearProgress: () -> Unit,
+    onGenerate: (String) -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     val colors = maicmColors()
     MiuixTheme(colors = colors) {
@@ -636,15 +685,16 @@ private fun ShellContent(
                 onQuizGraded = onQuizGraded,
             )
         } else if (openCourseId == null) {
-            HomeScaffold(
+            HomeScreen(
                 status = status,
                 ready = ready,
                 courses = courses,
-                coursesLoaded = coursesLoaded,
                 builtIn = builtIn,
                 onOpenBuiltIn = onOpenBuiltIn,
-                onOpenWeb = onOpenWeb,
                 onOpenCourse = onOpenCourse,
+                onGenerate = onGenerate,
+                onOpenSettings = onOpenSettings,
+                onOpenWeb = onOpenWeb,
             )
         } else {
             CourseScaffold(
@@ -663,112 +713,6 @@ private fun ShellContent(
     }
 }
 
-@Composable
-private fun HomeScaffold(
-    status: String,
-    ready: Boolean,
-    courses: List<CourseRow>,
-    coursesLoaded: Boolean,
-    builtIn: BuiltInCourse?,
-    onOpenBuiltIn: () -> Unit,
-    onOpenWeb: () -> Unit,
-    onOpenCourse: (String) -> Unit,
-) {
-    val colors = MiuixTheme.colorScheme
-    Scaffold(
-        topBar = { TopBar("MAICM", onOpenWeb = onOpenWeb) },
-        containerColor = colors.background,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item { StatusCard(status = status, ready = ready) }
-
-            // The built-in tour comes before the user's own courses: it is what
-            // makes the app demonstrable on a fresh install, with no model
-            // configured and nothing generated yet.
-            if (builtIn != null) {
-                item {
-                    MaicmCard(onClick = onOpenBuiltIn) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = builtIn.title,
-                                style = MiuixTheme.textStyles.headline1,
-                                color = colors.onSurface,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text(
-                                text = "内置",
-                                style = MiuixTheme.textStyles.footnote1,
-                                color = colors.primary,
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "${builtIn.scenes.size} 个场景 · 无需联网 · 原生渲染",
-                            style = MiuixTheme.textStyles.body1,
-                            color = colors.onSurfaceVariantSummary,
-                        )
-                    }
-                }
-            }
-
-            item {
-                Text(
-                    text = "我的课程",
-                    style = MiuixTheme.textStyles.headline2,
-                    color = colors.onBackground,
-                    modifier = Modifier.padding(start = 4.dp, top = 4.dp),
-                )
-            }
-
-            if (courses.isEmpty()) {
-                item {
-                    MaicmCard {
-                        Text(
-                            text = if (coursesLoaded) "还没有课程" else "正在读取课程…",
-                            style = MiuixTheme.textStyles.headline1,
-                            color = colors.onSurface,
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "课程在网页版里生成；生成后会自动出现在这里。",
-                            style = MiuixTheme.textStyles.body1,
-                            color = colors.onSurfaceVariantSummary,
-                        )
-                        if (coursesLoaded) {
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text = "去生成第一堂课 ›",
-                                style = MiuixTheme.textStyles.button,
-                                color = colors.primary,
-                                modifier = Modifier.clickable(onClick = onOpenWeb),
-                            )
-                        }
-                    }
-                }
-            } else {
-                items(courses, key = { it.id }) { course ->
-                    CourseCard(course = course, onClick = { onOpenCourse(course.id) })
-                }
-            }
-
-            item {
-                Text(
-                    text = "列表来自本地服务，与网页版是同一份数据。",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = colors.onBackgroundVariant,
-                    modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
-                )
-            }
-        }
-    }
-}
 
 @Composable
 private fun CourseScaffold(
@@ -895,56 +839,6 @@ private fun CourseScaffold(
     }
 }
 
-@Composable
-private fun TopBar(title: String, onOpenWeb: () -> Unit) {
-    val colors = MiuixTheme.colorScheme
-    SmallTopAppBar(
-        title = title,
-        color = Color.White,
-        titleColor = colors.onBackground,
-        actions = {
-            // A text action rather than a Button: Miuix buttons have a 48dp
-            // minimum height and would set the app bar's height, not sit inside.
-            Text(
-                text = "网页版",
-                style = MiuixTheme.textStyles.button,
-                color = colors.primary,
-                modifier = Modifier
-                    .clickable(onClick = onOpenWeb)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-        },
-    )
-}
-
-@Composable
-private fun StatusCard(status: String, ready: Boolean) {
-    val colors = MiuixTheme.colorScheme
-    MaicmCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Spacer(
-                modifier = Modifier
-                    .size(8.dp)
-                    .background(
-                        color = if (ready) Color(0xFF34C759) else Color(0xFFFFB020),
-                        shape = CircleShape,
-                    ),
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = if (ready) "本地服务已就绪" else "本地服务启动中",
-                style = MiuixTheme.textStyles.headline1,
-                color = colors.onSurface,
-            )
-        }
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = status,
-            style = MiuixTheme.textStyles.body1,
-            color = colors.onSurfaceVariantSummary,
-        )
-    }
-}
 
 @Composable
 private fun CourseCard(course: CourseRow, onClick: () -> Unit) {

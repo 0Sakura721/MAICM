@@ -82,6 +82,15 @@ public class MainActivity extends ComponentActivity {
     private boolean playerVisible;
     /** The draggable settings handle that floats above the page. */
     private View settingsHandle;
+
+    /**
+     * Lights the handle and restarts its idle timer.
+     *
+     * Set when the handle is built. Called on a surface change so the control is
+     * visible at the moment it becomes usable, rather than already faded from
+     * having been ignored on the previous screen.
+     */
+    private Runnable wakeHandle;
     private View splash;
     /** The native settings screen while it is up; null when it is not. */
     private View settingsView;
@@ -775,6 +784,9 @@ public class MainActivity extends ComponentActivity {
         if (shell != null) shell.setVisible(false);
         if (webView != null) webView.setVisibility(View.VISIBLE);
         if (settingsHandle != null) settingsHandle.setVisibility(View.VISIBLE);
+        // The handle only exists on the page, and arriving here is the first
+        // moment it matters: light it so it is not already a smudge.
+        if (wakeHandle != null) wakeHandle.run();
     }
 
     // ---------------------------------------------------------- course generation
@@ -1138,24 +1150,66 @@ public class MainActivity extends ComponentActivity {
         android.graphics.drawable.GradientDrawable background =
                 new android.graphics.drawable.GradientDrawable();
         background.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        background.setColor(Color.argb(242, 255, 255, 255));
-        // A stronger outline plus a drop shadow: the earlier version was a
-        // white circle at 55% opacity, which vanished against the page's own
-        // white toolbars.
-        background.setStroke(dp(2), Color.argb(90, 0, 0, 0));
+        // A near-white fill with a light hairline. The previous version used a
+        // 2dp stroke at 35% black, which reads as a dirty rim on a white page
+        // and made the circle look heavier than the 20dp gear inside it. A
+        // 1dp stroke at 12% is enough to separate it from white without
+        // drawing attention to the edge.
+        background.setColor(Color.argb(245, 252, 252, 254));
+        background.setStroke(dp(1), Color.argb(30, 0, 0, 0));
         handle.setBackground(background);
-        handle.setElevation(dp(4));
+        // A softer, wider shadow: elevation's default is tight and dark, which
+        // at 44dp looks like a sticker rather than something floating.
+        handle.setElevation(dp(6));
         handle.setAlpha(RESTING_ALPHA);
         handle.setContentDescription("应用设置");
 
+        // A larger gear inside the same circle. At 20dp in a 44dp circle the mark
+        // was small enough to read as a dot at a glance; 22dp fills more of the
+        // disc and, with the trapezoid teeth, is legible as a gear at 1x.
         android.widget.ImageView gear = new android.widget.ImageView(this);
-        gear.setImageDrawable(new GearDrawable(dp(20), Color.rgb(31, 41, 55)));
+        gear.setImageDrawable(new GearDrawable(dp(22), Color.rgb(31, 41, 55)));
         gear.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        FrameLayout.LayoutParams gearParams = new FrameLayout.LayoutParams(dp(20), dp(20));
+        FrameLayout.LayoutParams gearParams = new FrameLayout.LayoutParams(dp(22), dp(22));
         gearParams.gravity = android.view.Gravity.CENTER;
         handle.addView(gear, gearParams);
 
         handle.setOnClickListener(v -> showSettingsDialog());
+
+        // Fade scheduling: every interaction pushes the idle deadline out, and
+        // the handle returns to RESTING_ALPHA on its own. `wake` is held on the
+        // view so the touch listener and the settings toggle can reach it.
+        Runnable fadeOut = () -> {
+            if (handle.getAlpha() <= RESTING_ALPHA) return;
+            handle.animate()
+                    .alpha(RESTING_ALPHA)
+                    .setDuration(420)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator())
+                    .start();
+        };
+        Runnable wake = () -> {
+            handle.removeCallbacks(fadeOut);
+            handle.animate().cancel();
+            handle.setAlpha(ACTIVE_ALPHA);
+            handle.postDelayed(fadeOut, IDLE_FADE_DELAY_MS);
+        };
+        // Release wants "stay bright for the idle delay, then fade" — the same
+        // tail as `wake` without re-setting the alpha, which would restart the
+        // animation the finger just finished with.
+        Runnable scheduleFade = () -> {
+            handle.removeCallbacks(fadeOut);
+            handle.postDelayed(fadeOut, IDLE_FADE_DELAY_MS);
+        };
+        handle.setTag(scheduleFade);
+        // Held separately so a surface change can light it up: arriving on the
+        // page is when the handle first becomes relevant, and a control that is
+        // already faded at that moment is one the user has to hunt for.
+        this.wakeHandle = wake;
+        // Start bright for a moment so a first-run user notices it exists, then
+        // settle. A handle that has never been bright is invisible the first
+        // time and looks like a smudge.
+        handle.setAlpha(ACTIVE_ALPHA);
+        handle.postDelayed(fadeOut, IDLE_FADE_DELAY_MS + 1200L);
 
         handle.setOnTouchListener(new View.OnTouchListener() {
             private float downRawX, downRawY;
@@ -1177,7 +1231,11 @@ public class MainActivity extends ComponentActivity {
                         downLeft = location[0];
                         downTop = location[1];
                         dragging = false;
-                        view.setAlpha(1f);
+                        // Bright for the duration of the gesture, and the idle
+                        // timer restarts on release rather than here — a drag
+                        // that lasts ten seconds should not fade mid-drag.
+                        view.animate().cancel();
+                        view.setAlpha(ACTIVE_ALPHA);
                         // Consume the down. Returning false here ended the
                         // gesture before it started: the parent keeps the
                         // stream, no ACTION_MOVE ever arrives, and dragging did
@@ -1199,7 +1257,14 @@ public class MainActivity extends ComponentActivity {
                     }
                     case android.view.MotionEvent.ACTION_UP:
                     case android.view.MotionEvent.ACTION_CANCEL:
-                        view.setAlpha(RESTING_ALPHA);
+                        // Restart the idle countdown rather than fading at once:
+                        // a tap that opens the settings panel and returns should
+                        // find the handle still lit.
+                        Object waker = view.getTag();
+                        if (waker instanceof Runnable) {
+                            view.removeCallbacks((Runnable) waker);
+                            view.postDelayed((Runnable) waker, 1L);
+                        }
                         // Hand the stream back, or the parent keeps skipping
                         // interception for the rest of the session.
                         view.getParent().requestDisallowInterceptTouchEvent(false);
@@ -1232,8 +1297,31 @@ public class MainActivity extends ComponentActivity {
     /** Size of the handle in dp. Also its tap target. */
     private static final int HANDLE_SIZE_DP = 44;
 
-    /** Opacity at rest: visible against the page without shouting. */
-    private static final float RESTING_ALPHA = 0.82f;
+    /**
+     * Opacity when the handle is being touched or was just moved.
+     *
+     * Higher than the idle value on purpose: while the finger is on it, the
+     * handle should look like the thing being manipulated.
+     */
+    private static final float ACTIVE_ALPHA = 1.0f;
+
+    /**
+     * Opacity after a few seconds without interaction, and the value the handle
+     * rests at on a fresh install.
+     *
+     * The page underneath is content the user is reading. A control pinned over
+     * it that stays at 82% is a control that competes with every paragraph, and
+     * the reason this one went unnoticed for a while is that it looked like part
+     * of the page's own chrome. Dimming to a third makes it findable when looked
+     * for and ignorable when not — which is what a floating control is for.
+     */
+    private static final float RESTING_ALPHA = 0.34f;
+
+    /** Opacity while the handle is bobbing, so the wake-up is visible. */
+    private static final float WAKING_ALPHA = 0.9f;
+
+    /** How long after the last touch the handle fades back down. */
+    private static final long IDLE_FADE_DELAY_MS = 2600L;
 
     /**
      * Keep the handle fully on screen.
@@ -1285,6 +1373,20 @@ public class MainActivity extends ComponentActivity {
      * codepoint resolves to an emoji font on many phones — different shape,
      * different colour, sometimes a missing-glyph box.
      */
+    /**
+     * A gear, drawn as a gear.
+     *
+     * The previous version alternated two radii around a circle, which produces
+     * a star: eight sharp points meeting eight inner points with straight lines.
+     * At 20dp that reads as a sun or a flower, not as the settings icon every
+     * other app draws — and this control is already easy to miss.
+     *
+     * A real gear tooth is a trapezoid: it rises from the body at the root
+     * radius, runs flat along the tip, and comes back down. So each of the eight
+     * teeth contributes four points (root, tip, tip, root) with the tip spanning
+     * a narrower angle than the root. The gap between teeth is the arc that
+     * falls back to the root radius.
+     */
     private static final class GearDrawable extends android.graphics.drawable.Drawable {
         private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         private final android.graphics.Path path = new android.graphics.Path();
@@ -1298,23 +1400,59 @@ public class MainActivity extends ComponentActivity {
 
         private void build(int size) {
             float centre = size / 2f;
-            float outer = size * 0.5f;
-            float inner = size * 0.34f;
+            // The tip radius, and the radius of the body the teeth sit on.
+            float tip = size * 0.48f;
+            float root = size * 0.34f;
             int teeth = 8;
+
+            // Angular widths, as fractions of one tooth's pitch. The tip is
+            // narrower than the root, which is what makes the sides slanted
+            // rather than radial; the remainder is the gap between teeth.
+            float pitch = (float) (2 * Math.PI / teeth);
+            float tipHalf = pitch * 0.14f;
+            float rootHalf = pitch * 0.26f;
+
             path.reset();
-            // Alternating radii around a circle produce the teeth: eight points
-            // at the outer radius, eight at the inner one between them.
-            for (int i = 0; i < teeth * 2; i += 1) {
-                float angle = (float) (Math.PI * i / teeth);
-                float radius = (i % 2 == 0) ? outer : inner;
-                float x = centre + radius * (float) Math.cos(angle);
-                float y = centre + radius * (float) Math.sin(angle);
-                if (i == 0) path.moveTo(x, y);
-                else path.lineTo(x, y);
+            boolean started = false;
+            for (int i = 0; i < teeth; i += 1) {
+                float centreAngle = i * pitch;
+                // Four points per tooth, in order: root-leading, tip-leading,
+                // tip-trailing, root-trailing.
+                float[] angles = {
+                    centreAngle - rootHalf,
+                    centreAngle - tipHalf,
+                    centreAngle + tipHalf,
+                    centreAngle + rootHalf,
+                };
+                float[] radii = { root, tip, tip, root };
+                for (int p = 0; p < 4; p += 1) {
+                    float x = centre + radii[p] * (float) Math.cos(angles[p]);
+                    float y = centre + radii[p] * (float) Math.sin(angles[p]);
+                    if (!started) {
+                        path.moveTo(x, y);
+                        started = true;
+                    } else {
+                        // A line to each corner, then an arc across the gap to
+                        // the next tooth's leading root — the arc is what keeps
+                        // the body round between teeth instead of cutting a
+                        // chord across it.
+                        path.lineTo(x, y);
+                    }
+                }
+                // Arc from this tooth's trailing root to the next tooth's
+                // leading root, along the root radius.
+                float next = centreAngle + pitch - rootHalf;
+                path.arcTo(
+                    new android.graphics.RectF(
+                        centre - root, centre - root, centre + root, centre + root),
+                    (float) Math.toDegrees(angles[3]),
+                    (float) Math.toDegrees(next - angles[3]),
+                    false);
             }
             path.close();
-            // Hollow centre, so it reads as a gear rather than a flower.
-            float hole = size * 0.17f;
+
+            // Hollow centre, so it reads as a gear rather than a blob.
+            float hole = size * 0.13f;
             path.addCircle(centre, centre, hole, android.graphics.Path.Direction.CCW);
         }
 

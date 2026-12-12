@@ -76,6 +76,12 @@ internal fun HomeScreen(
     onOpenWeb: () -> Unit,
 ) {
     var prompt by remember { mutableStateOf("") }
+    // Not remembered across launches on purpose. A course is generated from what
+    // this screen shows at the moment Send is pressed, and a mode that survived
+    // a restart would silently govern a course the user never chose it for — the
+    // switch would be showing one thing while the last-used setting was another.
+    // Personal is the default because it is the common case.
+    var audience by remember { mutableStateOf(Audience.Personal) }
     val scroll = rememberScrollState()
 
     // The brand gradient: pale violet at the top fading to a warmer lavender at
@@ -193,11 +199,18 @@ internal fun HomeScreen(
                 prompt = prompt,
                 onPromptChange = { prompt = it },
                 enabled = ready,
+                audience = audience,
+                onAudienceChange = { audience = it },
                 onSend = {
                     val trimmed = prompt.trim()
                     if (trimmed.isEmpty()) return@Composer
                     prompt = ""
-                    onGenerate(trimmed)
+                    // The audience is prepended here, not sent as a field: the
+                    // session endpoint takes a sentence and a `prompt`, and the
+                    // sentence is what the generator reads. A separate parameter
+                    // would need a second contract and a place in the generation
+                    // prompts; a clause in the first message needs neither.
+                    onGenerate(trimmed.withAudience(audience))
                 },
             )
 
@@ -242,6 +255,61 @@ internal fun HomeScreen(
         }
     }
 }
+
+/**
+ * Who the course is for.
+ *
+ * The two modes differ in what the generator should build, not in what the app
+ * does afterwards: a self-study course is paced for one person reading on their
+ * own, a class course is paced for a teacher running it in front of a room (more
+ * whole-class moments, checkpoints a teacher can stop at, activities that assume
+ * several people in the same place).
+ *
+ * `Personal` is the default because most sessions are one person typing one
+ * topic. A setting that defaults to the rarer case would be wrong every time
+ * nobody touches it.
+ */
+internal enum class Audience(val label: String, val directive: String) {
+    Personal(
+        label = "个人",
+        directive = "给一个人自学",
+    ),
+    Classroom(
+        label = "班级",
+        directive = "给一个班上课",
+    ),
+    ;
+
+    companion object {
+        /** Persisted as a name, so reordering the enum cannot change a stored choice. */
+        fun fromName(name: String?): Audience =
+            entries.firstOrNull { it.name == name } ?: Personal
+    }
+}
+
+/**
+ * Prefix the topic with the audience direction, when there is one to add.
+ *
+ * **Personal adds nothing.** It is the default, and a default that writes itself
+ * into every course title would put `给一个人自学：` in front of every course a
+ * user ever makes — noise in the rail, and a claim the generator already makes
+ * on its own for an ordinary topic. The absence of a clause is what "personal"
+ * means, so the default costs nothing and reads clean.
+ *
+ * Classroom adds a short clause rather than a paragraph: the conversation takes
+ * its title from this same string, so `给一个班上课：光合作用` reads as a title
+ * while a full instruction would become a 60-character course name.
+ *
+ * The topic goes last: the part that must survive truncation is the part the
+ * user typed.
+ */
+internal fun String.withAudience(audience: Audience): String = when {
+    this.isBlank() -> this
+    audience == Audience.Personal -> this
+    else -> "${audience.directive}：$this"
+}
+
+
 
 @Composable
 private fun SectionLabel(text: String) {
@@ -332,6 +400,50 @@ internal fun MaicmMark(size: Dp, color: Color = Color(0xFF722ED1)) {
 }
 
 /**
+ * A two-segment switch between the audience modes.
+ *
+ * Segments rather than a `Switch`: the two states have names, and a switch
+ * labelled "班级" would leave the reader working out what "off" means. A track
+ * with both words showing needs no label at all.
+ *
+ * Both segments are always drawn, so the alternative is visible before it is
+ * chosen — the reason this is a toggle instead of a setting buried in the
+ * settings screen. The choice affects what the next course looks like, so it
+ * belongs next to the field that starts one.
+ */
+@Composable
+private fun AudienceSwitch(current: Audience, enabled: Boolean, onChange: (Audience) -> Unit) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color(0xFFF2F2F6))
+            .padding(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        for (option in Audience.entries) {
+            val selected = option == current
+            Text(
+                text = option.label,
+                style = MiuixTheme.textStyles.footnote1,
+                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                color = if (selected) Color(0xFF1A1A22) else Color(0xFF8A8A99),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (selected) Color.White else Color.Transparent)
+                    .then(
+                        if (enabled && !selected) {
+                            Modifier.clickable { onChange(option) }
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+            )
+        }
+    }
+}
+
+/**
  * The input and its send action.
  *
  * A `BasicTextField` rather than a Miuix text field: the web composer is a
@@ -343,6 +455,8 @@ private fun Composer(
     prompt: String,
     onPromptChange: (String) -> Unit,
     enabled: Boolean,
+    audience: Audience,
+    onAudienceChange: (Audience) -> Unit,
     onSend: () -> Unit,
 ) {
     val canSend = enabled && prompt.isNotBlank()
@@ -382,9 +496,10 @@ private fun Composer(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            AudienceSwitch(current = audience, enabled = enabled, onChange = onAudienceChange)
             Box(
                 modifier = Modifier
                     .size(40.dp)

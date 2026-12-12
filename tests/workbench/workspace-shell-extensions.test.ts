@@ -246,7 +246,11 @@ describe('the host extension slots', () => {
       'workspace-account-theme-dark',
       'workspace-account-theme-system',
       'workspace-account-about',
-      'workspace-account-docs',
+      // `workspace-account-docs` was here. The entry pointed at `/docs/...` on
+      // this origin, and the mobile payload excludes `packages/docs` — inside the
+      // phone every click on it answered 404 with a blank page. It was removed
+      // rather than repointed: the GitHub link below already leads to the
+      // repository, and two links to one page is worse than one.
       'workspace-account-github',
     ]) {
       expect(menu.querySelector(`[data-testid="${id}"]`), id).not.toBeNull();

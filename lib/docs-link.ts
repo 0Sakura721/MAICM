@@ -1,6 +1,19 @@
 /**
  * Links into the docs site (packages/docs), which is mounted under `/docs` and
  * serves English without a prefix and every other language under its own one.
+ *
+ * **Nothing calls this at the moment, on purpose.** The account menu used to
+ * offer a 文档 entry built from it, and the mobile payload excludes
+ * `packages/docs` — the docs site is a separate Next app, and shipping it would
+ * add tens of megabytes to a build that already carries a Node runtime. Inside
+ * the phone every click answered 404 on a blank page, so the entry was removed
+ * rather than repointed (the menu already has a GitHub link).
+ *
+ * Kept rather than deleted, unlike the other dead code in this repository: it is
+ * a pure function with its own tests, it cannot mislead anyone the way an
+ * unreachable screen can, and a deployment that mounts the docs later — a
+ * desktop build, or a phone build that decides the size is worth it — needs
+ * exactly this mapping back. Deleting it would lose the locale table.
  */
 
 const DEFAULT_DOCS_BASE = '/docs';

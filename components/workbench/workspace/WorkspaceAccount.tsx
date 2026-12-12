@@ -18,7 +18,6 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  BookText,
   Check,
   ChevronDown,
   ChevronsUpDown,
@@ -47,7 +46,6 @@ import {
   type WorkbenchShellMenuItem,
 } from '@/lib/workbench/shell-extensions';
 import { OPENMAIC_GITHUB_URL } from '@/lib/workbench/shell-links';
-import { docsHref } from '@/lib/docs-link';
 import { cn } from '@/lib/utils/cn';
 import {
   DropdownMenu,
@@ -528,18 +526,17 @@ function AccountMenu({
             <Info className="size-4" aria-hidden="true" />
             <span className="flex-1">{t('workspace.account.about')}</span>
           </DropdownMenuItem>
-          <DropdownMenuItem {...HOLD_FOCUS} asChild className="ws-menu-item">
-            <a
-              href={docsHref(locale)}
-              target="_blank"
-              rel="noopener noreferrer"
-              data-testid="workspace-account-docs"
-            >
-              <BookText className="size-4" aria-hidden="true" />
-              <span className="flex-1">{t('workspace.account.docs')}</span>
-              <SquareArrowOutUpRight className="size-3 opacity-50" aria-hidden="true" />
-            </a>
-          </DropdownMenuItem>
+          {/* The docs entry is gone, not repointed.
+              `docsHref` builds `/docs/...` on this origin, and the mobile payload
+              excludes `packages/docs` on purpose — the docs site is a separate
+              Next app, and shipping it would add tens of megabytes to a build
+              that already carries a Node runtime. Inside the phone every click on
+              that item therefore answered 404 with a blank white page, which
+              reads as a broken app rather than as a missing feature.
+
+              Repointing it at the repository was the other option and is not what
+              this app wants either: the menu already has "在 GitHub 上查看" one
+              line below, and two links to the same page is worse than one. */}
           <DropdownMenuItem {...HOLD_FOCUS} asChild className="ws-menu-item">
             <a
               href={OPENMAIC_GITHUB_URL}

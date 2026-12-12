@@ -156,6 +156,37 @@ async function inflatePayload(source, destination) {
 }
 
 /** Poll the health route until the server answers or the deadline passes. */
+/**
+ * Wait until nothing is listening on the port.
+ *
+ * `SIGKILL` reaps the process, not necessarily its socket. Starting the
+ * replacement while the old port is still bound gives a server that cannot
+ * listen, and the health check then spends its entire timeout waiting for
+ * something that will never answer — which is how this step presented in CI: not
+ * a failure but a cancellation, because the job hit its own limit first.
+ */
+async function waitForPortToClose(deadline) {
+  const net = await import('node:net');
+  while (Date.now() < deadline) {
+    const open = await new Promise((resolve) => {
+      const socket = net.connect({ port: PORT, host: '127.0.0.1' });
+      socket.setTimeout(500);
+      socket.once('connect', () => {
+        socket.destroy();
+        resolve(true);
+      });
+      socket.once('error', () => resolve(false));
+      socket.once('timeout', () => {
+        socket.destroy();
+        resolve(false);
+      });
+    });
+    if (!open) return;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  log('warning: the port was still open after 30s; starting the replacement anyway');
+}
+
 async function waitForHealth(deadline) {
   let lastError;
   while (Date.now() < deadline) {
@@ -388,6 +419,12 @@ async function exerciseRestartSurvival(payloadDir, dataRoot, child, output, owne
   child.kill('SIGKILL');
   await exited;
 
+  // Wait for the port to actually close before starting the replacement.
+  // SIGKILL ends the process but the listening socket can linger, and a second
+  // server that cannot bind answers nothing — the health wait would then burn
+  // its whole timeout and the job would be killed rather than report a failure.
+  await waitForPortToClose(Date.now() + 30_000);
+
   const revived = spawn(process.execPath, [path.join(payloadDir, 'mobile', 'start.mjs')], {
     cwd: payloadDir,
     env: {
@@ -414,7 +451,10 @@ async function exerciseRestartSurvival(payloadDir, dataRoot, child, output, owne
   // sweep of the data directory, and it exits with the parent.
   child.removeAllListeners('exit');
 
-  await waitForHealth(Date.now() + BOOT_TIMEOUT_MS);
+  // A second boot with the payload already unpacked. The 180 s first-boot
+  // timeout would let this step alone consume most of the job's budget, which is
+  // what turned a stall into a cancellation instead of a failure with a message.
+  await waitForHealth(Date.now() + 90_000);
 
   const after = await call('/api/stages');
   if (!after.ok) throw new Error(`stage list after restart responded ${after.status}`);

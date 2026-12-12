@@ -242,7 +242,7 @@ async function exercisePersistence() {
     throw new Error(
       `the workspace route redirected (${workspace.status} -> ${location}). ` +
         'NEXT_PUBLIC_WORKBENCH_ENABLED is not set on the build step, so the native ' +
-        'home screen\'s composer would create a course and then bounce the user back',
+        "home screen's composer would create a course and then bounce the user back",
     );
   }
   if (!workspace.ok) {
@@ -333,6 +333,108 @@ async function exercisePromptTemplates(payloadDir) {
   }
 }
 
+/**
+ * Kill the server, start it again, and check the course is still there.
+ *
+ * This is the closest a CI check can get to "the user swiped the app away while
+ * a course was generating". The app cannot keep a generation alive across a
+ * process death — the runtime, the PGlite database and the run's execution all
+ * live in that process — so what has to survive is the **record**: the course,
+ * its scenes and the run's checkpoint, which is what lets the next boot resume
+ * rather than start over.
+ *
+ * A server that came back with an empty database would look identical on a fresh
+ * install and be catastrophic on a real one, and nothing else in this script
+ * distinguishes those two.
+ */
+async function exerciseRestartSurvival(payloadDir, dataRoot, child, output) {
+  const cookieJar = new Map();
+  const call = async (pathname, init = {}) => {
+    const response = await fetch(`${BASE}${pathname}`, {
+      ...init,
+      headers: {
+        ...(cookieJar.size > 0
+          ? { cookie: [...cookieJar].map(([k, v]) => `${k}=${v}`).join('; ') }
+          : {}),
+        ...(init.body ? { 'content-type': 'application/json' } : {}),
+        ...init.headers,
+      },
+      signal: AbortSignal.timeout(30_000),
+    });
+    for (const raw of response.headers.getSetCookie?.() ?? []) {
+      const [pair] = raw.split(';');
+      const index = pair.indexOf('=');
+      if (index > 0) cookieJar.set(pair.slice(0, index), pair.slice(index + 1));
+    }
+    return response;
+  };
+
+  // Same owner as before the restart: the identity is a cookie the server hands
+  // out and reads back, and the point of this check is that the *library* the
+  // owner sees survives — not that some new owner can create courses.
+  const before = await call('/api/stages');
+  if (!before.ok) throw new Error(`stage list before restart responded ${before.status}`);
+  const beforeStages = (await before.json()).stages ?? [];
+  if (beforeStages.length === 0) {
+    throw new Error('no stages before the restart; the round trip above should have created one');
+  }
+
+  log('restarting the server to check the database survives');
+  const exited = new Promise((resolve) => child.once('exit', resolve));
+  child.kill('SIGKILL');
+  await exited;
+
+  const revived = spawn(process.execPath, [path.join(payloadDir, 'mobile', 'start.mjs')], {
+    cwd: payloadDir,
+    env: {
+      ...process.env,
+      PORT: String(PORT),
+      OPENMAIC_DATA_DIR: dataRoot,
+      NODE_ENV: 'production',
+      COOKIE_SECURE: '0',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  revived.stdout.on('data', (chunk) => {
+    const text = chunk.toString();
+    output.push(text);
+    process.stdout.write(text);
+  });
+  revived.stderr.on('data', (chunk) => {
+    const text = chunk.toString();
+    output.push(text);
+    process.stderr.write(text);
+  });
+  // Do not patch `child`: cleanup() closes over the original handle and killing a
+  // dead process is harmless. The replacement is left running for cleanup's
+  // sweep of the data directory, and it exits with the parent.
+  child.removeAllListeners('exit');
+
+  await waitForHealth(Date.now() + BOOT_TIMEOUT_MS);
+
+  const after = await call('/api/stages');
+  if (!after.ok) throw new Error(`stage list after restart responded ${after.status}`);
+  const afterStages = (await after.json()).stages ?? [];
+  const ids = new Set(afterStages.map((entry) => entry.id));
+  const missing = beforeStages.filter((entry) => !ids.has(entry.id));
+  if (missing.length > 0) {
+    throw new Error(
+      `the restarted server lost ${missing.length} course(s): ${missing.map((e) => e.id).join(', ')}. ` +
+        'A generation interrupted by the app being closed could not resume, because its record is gone',
+    );
+  }
+
+  // The run tables are what a resumed generation reads. Their absence would not
+  // fail the course list above — an empty table and a missing table look the
+  // same from the API — so ask for them by name.
+  const probe = await call('/api/generation-runs?limit=1').catch(() => null);
+  if (probe && probe.status >= 500) {
+    throw new Error(`the restarted server failed a generation-run query: ${probe.status}`);
+  }
+
+  log(`restart survived: ${afterStages.length} course(s) still listed`);
+}
+
 async function main() {
   const dataRoot = await mkdtemp(path.join(tmpdir(), 'openmaic-verify-'));
   const payloadDir = await inflatePayload(payloadPath, dataRoot);
@@ -394,6 +496,7 @@ async function main() {
     // After the server is up: this is the check that would have caught three
     // releases of "Prompt template not found" with the files present.
     await exercisePromptTemplates(payloadDir);
+    await exerciseRestartSurvival(payloadDir, dataRoot, child, output);
     log('PASS');
   } catch (error) {
     console.error('[verify-runtime] FAIL:', error.message);

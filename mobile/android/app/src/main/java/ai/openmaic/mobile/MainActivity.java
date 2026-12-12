@@ -127,9 +127,35 @@ public class MainActivity extends ComponentActivity {
         // runtime starts so no early phase is missed.
         NodeRuntime.setStatusListener(this);
 
-        if (savedInstanceState == null && bootStarted.compareAndSet(false, true)) {
-            startServerAndLoad();
-        }
+        // Two ways to arrive here with the runtime already up, and both used to
+        // fall through to a second `node::Start` (which fails by design —
+        // `NodeRuntime` starts one runtime per process):
+        //
+        //   - **Activity recreated, process alive.** Rotation, a theme change, or
+        //     the system reclaiming the activity while the foreground service
+        //     kept the process. `bootStarted` is per-instance, so the fresh
+        //     instance does not know the runtime is running.
+        //   - **Process restarted by `START_STICKY`.** The service comes back but
+        //     the runtime does not: its initialisation runs once per process. A
+        //     port probe is the only reliable answer.
+        //
+        // Reattaching instead of restarting is what keeps an in-flight course
+        // generation alive: the run lives in the local server, and killing and
+        // restarting that server would interrupt a step in progress.
+        // The probe opens a socket, so it runs off the main thread: `onCreate`
+        // has 500 ms of connection timeout and a blocking call there would show
+        // up as a slow first frame.
+        new Thread(() -> {
+            boolean runtimeAlreadyUp = portAcceptsConnections();
+            runOnUiThread(() -> {
+                if (runtimeAlreadyUp) {
+                    bootStarted.set(true);
+                    adoptRunningServer();
+                } else if (bootStarted.compareAndSet(false, true)) {
+                    startServerAndLoad();
+                }
+            });
+        }, "openmaic-probe").start();
         // A cold start from the notification's action.
         if (ACTION_DATA_MENU.equals(getIntent() == null ? null : getIntent().getAction())) {
             showDataMenu();
@@ -766,7 +792,8 @@ public class MainActivity extends ComponentActivity {
 
     private boolean portAcceptsConnections() {
         try (java.net.Socket socket = new java.net.Socket()) {
-            socket.connect(new java.net.InetSocketAddress("127.0.0.1", SERVER_PORT), 500);            return true;
+            socket.connect(new java.net.InetSocketAddress("127.0.0.1", SERVER_PORT), 500);
+            return true;
         } catch (Exception notYet) {
             return false;
         }
@@ -1099,6 +1126,33 @@ public class MainActivity extends ComponentActivity {
         }
         long seconds = (System.currentTimeMillis() - splashStartedAt) / 1000;
         splashStatus.setText(splashPhase + "（已等待 " + seconds + " 秒）");
+    }
+
+    /**
+     * Attach to a server that is already listening, without starting one.
+     *
+     * Replays what {@link #waitForServerThenLoad} does on success — hide the
+     * splash, load the page, refresh the course library — because from the page's
+     * point of view nothing changed. The runtime, its PGlite database and any
+     * generation run in progress are all still there; only the activity was
+     * rebuilt.
+     *
+     * The foreground service is raised first: it may have been what the system
+     * killed, and the runtime must not sit in a process Android is free to
+     * freeze while the user watches a course generate.
+     */
+    private void adoptRunningServer() {
+        Log.i(TAG, "attaching to the server already listening on " + SERVER_PORT);
+        ServerKeepAliveService.start(this);
+        serverWasReady = true;
+        runOnUiThread(() -> {
+            if (splash != null) splash.setVisibility(View.GONE);
+            if (shell != null) shell.updateStatus("本地服务已就绪", true);
+            if (webView != null) {
+                webView.loadUrl(START_URL);
+                requestCourses(webView);
+            }
+        });
     }
 
     private void showFailure(Throwable error) {

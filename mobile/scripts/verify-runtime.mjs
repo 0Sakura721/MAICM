@@ -249,6 +249,14 @@ async function exercisePersistence() {
     throw new Error(`the workspace route responded ${workspace.status}`);
   }
   log('workspace route serves (workbench gate is on)');
+
+  // The owner cookie and the course just created, for the restart check. The
+  // library is per owner: a second call that minted a fresh cookie would see an
+  // empty list and fail for the wrong reason.
+  return {
+    cookie: [...cookieJar].map(([k, v]) => `${k}=${v}`).join('; '),
+    stageIds: stages.map((entry) => entry.id),
+  };
 }
 
 /**
@@ -347,36 +355,32 @@ async function exercisePromptTemplates(payloadDir) {
  * install and be catastrophic on a real one, and nothing else in this script
  * distinguishes those two.
  */
-async function exerciseRestartSurvival(payloadDir, dataRoot, child, output) {
-  const cookieJar = new Map();
+async function exerciseRestartSurvival(payloadDir, dataRoot, child, output, owner) {
+  // The cookie from the round trip above, not a fresh one. The library is per
+  // owner, so a jar of its own here would ask as a stranger and see nothing —
+  // which is exactly how the first version of this check failed, with a message
+  // claiming the database had been wiped.
   const call = async (pathname, init = {}) => {
     const response = await fetch(`${BASE}${pathname}`, {
       ...init,
       headers: {
-        ...(cookieJar.size > 0
-          ? { cookie: [...cookieJar].map(([k, v]) => `${k}=${v}`).join('; ') }
-          : {}),
+        ...(owner.cookie ? { cookie: owner.cookie } : {}),
         ...(init.body ? { 'content-type': 'application/json' } : {}),
         ...init.headers,
       },
       signal: AbortSignal.timeout(30_000),
     });
-    for (const raw of response.headers.getSetCookie?.() ?? []) {
-      const [pair] = raw.split(';');
-      const index = pair.indexOf('=');
-      if (index > 0) cookieJar.set(pair.slice(0, index), pair.slice(index + 1));
-    }
     return response;
   };
 
-  // Same owner as before the restart: the identity is a cookie the server hands
-  // out and reads back, and the point of this check is that the *library* the
-  // owner sees survives — not that some new owner can create courses.
   const before = await call('/api/stages');
   if (!before.ok) throw new Error(`stage list before restart responded ${before.status}`);
   const beforeStages = (await before.json()).stages ?? [];
   if (beforeStages.length === 0) {
-    throw new Error('no stages before the restart; the round trip above should have created one');
+    throw new Error(
+      'the owner that created a course in the round trip cannot see it now; ' +
+        `expected at least one of ${owner.stageIds.join(', ')}`,
+    );
   }
 
   log('restarting the server to check the database survives');
@@ -492,11 +496,11 @@ async function main() {
   try {
     await waitForHealth(Date.now() + BOOT_TIMEOUT_MS);
     log('server is healthy');
-    await exercisePersistence();
+    const owner = await exercisePersistence();
     // After the server is up: this is the check that would have caught three
     // releases of "Prompt template not found" with the files present.
     await exercisePromptTemplates(payloadDir);
-    await exerciseRestartSurvival(payloadDir, dataRoot, child, output);
+    await exerciseRestartSurvival(payloadDir, dataRoot, child, output, owner);
     log('PASS');
   } catch (error) {
     console.error('[verify-runtime] FAIL:', error.message);

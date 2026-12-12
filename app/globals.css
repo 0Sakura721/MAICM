@@ -651,7 +651,17 @@ body[data-maic-editor='true'] .editable-element-text li,
     margin: 0 !important;
     border-radius: 0 !important;
     transform: none !important;
-    translate: none !important;
+    /* Cancel the centring by resetting the variables the utility reads, not by
+       declaring `translate: none`.
+       Tailwind's `-translate-x-1/2` compiles to
+       `translate: var(--tw-translate-x) var(--tw-translate-y)`, and the minifier
+       folds `transform: none` together with `translate: none` into a single
+       `transform: translate(0)` — dropping the `translate` reset. Measured on the
+       shipped stylesheet, the sheet then sat at (-198, -450) with a full-screen
+       width: worse than the bug being fixed. Custom properties survive
+       minification, so overriding the inputs is the version that holds. */
+    --tw-translate-x: 0 !important;
+    --tw-translate-y: 0 !important;
     /* The sheet is the whole screen, so it paints its own surface: a
        transparent dialog over the dimmed page is what made the old panel look
        like a fragment. */

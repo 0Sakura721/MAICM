@@ -647,7 +647,12 @@ html:has(.home-page[data-mobile='true']) .home-settings-dialog {
   max-width: none;
   height: 100dvh;
   max-height: 100dvh;
-  translate: none;
+  /* Reset the centring inputs rather than declaring `translate: none` next to
+     `transform: none`: the minifier folds that pair into `transform:
+     translate(0,0)` and drops the `translate` reset, which leaves Radix's
+     `translate: -50% -50%` in force and moves the sheet off the corner. */
+  --tw-translate-x: 0;
+  --tw-translate-y: 0;
   transform: none;
 }
 /*
@@ -701,7 +706,10 @@ html:has(.home-page[data-mobile='true']) .home-settings-dialog {
     max-width: none;
     height: 100dvh;
     max-height: 100dvh;
-    translate: none;
+    /* See the note on the `:has()` block above: the custom-property form is the
+       one that survives minification. */
+    --tw-translate-x: 0;
+    --tw-translate-y: 0;
     transform: none;
     border-radius: 0;
     /* The sheet is the whole screen now, so it must paint its own background:

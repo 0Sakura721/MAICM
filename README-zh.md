@@ -964,3 +964,7 @@ MAICM/
 - `packages/pptxgenjs` —— [MIT](packages/pptxgenjs/package.json)（第三方）
 
 整体再分发本仓库时，上述子包内文件适用其各自的协议。
+
+---
+
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

@@ -216,7 +216,7 @@ export function SettingsDialog({ open, onOpenChange, initialSection }: SettingsD
         <div className="flex h-full flex-col overflow-hidden sm:flex-row">
           {/* Left Sidebar - Navigation */}
           <div
-            className="flex flex-shrink-0 gap-1 overflow-x-auto border-b bg-muted/30 p-2 sm:block sm:w-[var(--settings-nav-width)] sm:space-y-1 sm:overflow-visible sm:border-b-0 sm:p-3"
+            className="settings-dialog-nav flex flex-shrink-0 gap-1 overflow-x-auto border-b bg-muted/30 p-2 sm:block sm:w-[var(--settings-nav-width)] sm:space-y-1 sm:overflow-visible sm:border-b-0 sm:p-3"
             style={{ '--settings-nav-width': `${sidebarWidth}px` } as React.CSSProperties}
           >
             {nav.map(({ id, icon: Icon, label }) => (
@@ -240,7 +240,7 @@ export function SettingsDialog({ open, onOpenChange, initialSection }: SettingsD
           {/* Sidebar resize handle */}
           <div
             onMouseDown={(e) => handleResizeStart(e)}
-            className="hidden flex-shrink-0 w-[5px] cursor-col-resize group sm:flex justify-center"
+            className="settings-dialog-resize hidden flex-shrink-0 w-[5px] cursor-col-resize group sm:flex justify-center"
           >
             <div className="w-px h-full bg-border group-hover:bg-primary/50 transition-colors" />
           </div>

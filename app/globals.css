@@ -615,3 +615,75 @@ body[data-maic-editor='true'] .editable-element-text li,
     font-size: max(16px, 0.9em) !important;
   }
 }
+
+/*
+ * The settings dialog on a phone: a full-screen sheet.
+ *
+ * `SettingsDialog` is rendered from `/workspace` as well as the classic home,
+ * but the rules that made it full-screen lived in `home-mobile.css`, which only
+ * `classic-home.tsx` imports — so inside the workspace none of them loaded and
+ * the dialog kept `max-w-3/4` from `DialogContent`. The symptom was a panel
+ * occupying the left half of the screen with the page visible beside it, which
+ * reads as a dialog that failed to open rather than as a layout.
+ *
+ * These live in `globals.css` because the root layout imports it on every route,
+ * which removes the question of which stylesheet a given page happens to load.
+ *
+ * The breakpoint is 1023 rather than the 767 used elsewhere in this file on
+ * purpose: `setUseWideViewPort` was reported to leave an Android WebView laying
+ * the page out at a desktop width (~980 CSS px) on a high-density display, and a
+ * 767px query would miss exactly that case. At 1023 the sheet appears whether the
+ * viewport reports the phone's real width or a wide one, and on an actual tablet
+ * or desktop nothing changes because the dialog is already narrower than that.
+ *
+ * `!important` because the losing declarations come from Tailwind utilities
+ * (`fixed top-1/2 left-1/2 -translate-x-1/2 max-w-3/4`), and a utility is a
+ * single class — the same specificity as this selector minus the attribute. The
+ * file already uses this pattern for the iOS input-zoom floor above.
+ */
+@media (max-width: 1023px) {
+  .home-settings-dialog[data-slot='dialog-content'] {
+    inset: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    transform: none !important;
+    translate: none !important;
+    /* The sheet is the whole screen, so it paints its own surface: a
+       transparent dialog over the dimmed page is what made the old panel look
+       like a fragment. */
+    background: var(--background) !important;
+  }
+
+  /* The dialog's own row is `sm:flex-row`; on a phone the nav goes above. */
+  .home-settings-dialog > div {
+    flex-direction: column !important;
+  }
+
+  /* The nav becomes a scrolling strip. Its `sm:` classes give it a fixed rail
+     width and a vertical list, which is the desktop arrangement. */
+  .home-settings-dialog .settings-dialog-nav {
+    width: auto !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 4px !important;
+    overflow-x: auto !important;
+    border-inline-end: 0 !important;
+    border-block-end: 1px solid var(--border) !important;
+  }
+
+  .home-settings-dialog .settings-dialog-nav > button {
+    width: auto !important;
+    flex-shrink: 0 !important;
+    white-space: nowrap !important;
+  }
+
+  /* The rail's drag handle means nothing without a rail. */
+  .home-settings-dialog .settings-dialog-resize {
+    display: none !important;
+  }
+}

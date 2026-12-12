@@ -2661,7 +2661,14 @@
       "retrySkills": "Retry",
       "noSkillMatch": "No Skills match “{{query}}”",
       "launchPlaceholder": "Describe the learning experience you want to create",
-      "launchSend": "Start build"
+      "launchSend": "Start build",
+      "audienceLabel": "Audience",
+      "audiencePersonal": "Individual",
+      "audienceClassroom": "Class",
+      "audiencePersonalHint": "Paced for one person studying alone",
+      "audienceClassroomHint": "Paced for a teacher running the whole class",
+      "audiencePersonalDirection": "",
+      "audienceClassroomDirection": "For a whole class"
     },
     "nav": {
       "search": "Search",

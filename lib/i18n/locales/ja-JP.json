@@ -2661,7 +2661,14 @@
       "retrySkills": "重试",
       "noSkillMatch": "没有匹配“{{query}}”的 Skill",
       "launchPlaceholder": "作りたい学習体験を描いてください",
-      "launchSend": "構築を開始"
+      "launchSend": "構築を開始",
+      "audienceLabel": "学習対象",
+      "audiencePersonal": "個人",
+      "audienceClassroom": "クラス",
+      "audiencePersonalHint": "一人で自学する前提のペースで作成",
+      "audienceClassroomHint": "教師がクラス全体を進める前提のペースで作成",
+      "audiencePersonalDirection": "",
+      "audienceClassroomDirection": "クラス全体への授業"
     },
     "nav": {
       "search": "検索",

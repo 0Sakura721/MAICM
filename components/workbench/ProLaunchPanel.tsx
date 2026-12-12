@@ -48,6 +48,11 @@ import {
   type MaterialSeed,
 } from '@/components/workbench/compose-extras';
 import { insertSkillHandle, seedSlashQuery } from '@/lib/workbench/composer-skills';
+import {
+  COURSE_AUDIENCES,
+  withAudience,
+  type CourseAudience,
+} from '@/lib/workbench/course-audience';
 import { takePromptSeed, type PromptSeed } from '@/lib/workbench/prompt-seed';
 import { resolveComposerMenu } from '@/lib/workbench/composer-menus';
 import {
@@ -137,6 +142,15 @@ export function ProLaunchPanel({
 }) {
   const { t } = useI18n();
   const [prompt, setPrompt] = useState('');
+  /**
+   * Who the course is for.
+   *
+   * Not persisted: a course is generated from what this composer shows when it
+   * submits, and a mode restored from storage would govern a course the user
+   * never chose it for while the switch displayed something else. `personal` is
+   * the default because it is the common case.
+   */
+  const [audience, setAudience] = useState<CourseAudience>('personal');
   const [submitting, setSubmitting] = useState(false);
   /** Invalidates a slow create when this panel is reset or sends again. */
   const requestGeneration = useRef(0);
@@ -470,7 +484,17 @@ export function ProLaunchPanel({
     const generation = ++requestGeneration.current;
     try {
       const session = await createWorkbenchSession({
-        prompt: text,
+        // The audience goes into the message rather than a separate field: the
+        // session endpoint takes a prompt, and the prompt is what the generator
+        // reads. A separate parameter would need its own contract and a place in
+        // the generation prompts; a clause in the first message needs neither.
+        //
+        // `personal` resolves to an empty clause, so the default course reads as
+        // it always did — no prefix in the title for a choice nobody made.
+        prompt: withAudience(text, audience, {
+          personal: t('workspace.composer.audiencePersonalDirection'),
+          classroom: t('workspace.composer.audienceClassroomDirection'),
+        }),
         ...(materials.materials.length ? { materials: materials.materials } : {}),
         ...(courseRefs.length ? { courseRefs } : {}),
       });
@@ -639,6 +663,11 @@ export function ProLaunchPanel({
             onClick={openSkillMenu}
           />
           <div className="flex-1" />
+          <AudienceSwitch
+            audience={audience}
+            disabled={submitting}
+            onChange={setAudience}
+          />
           <VoiceButton
             key={focusSignal}
             testId="pro-launch-voice-button"
@@ -653,6 +682,72 @@ export function ProLaunchPanel({
           />
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * The audience toggle: two segments, both named.
+ *
+ * Segments rather than a checkbox: the two states have names, and a checkbox
+ * labelled 班级 would leave the reader working out what "off" means. Both
+ * segments are always drawn, so the alternative is visible before it is chosen —
+ * which is why this sits next to the composer instead of in settings. It changes
+ * what the next course looks like, and a mode two screens away is one nobody
+ * finds before typing.
+ *
+ * Compact on purpose: it shares the chrome row with three icon buttons, and a
+ * wide control there would push the send button off a narrow composer.
+ */
+function AudienceSwitch({
+  audience,
+  disabled,
+  onChange,
+}: {
+  audience: CourseAudience;
+  disabled: boolean;
+  onChange: (next: CourseAudience) => void;
+}) {
+  const { t } = useI18n();
+  const labels: Record<CourseAudience, string> = {
+    personal: t('workspace.composer.audiencePersonal'),
+    classroom: t('workspace.composer.audienceClassroom'),
+  };
+  const hints: Record<CourseAudience, string> = {
+    personal: t('workspace.composer.audiencePersonalHint'),
+    classroom: t('workspace.composer.audienceClassroomHint'),
+  };
+
+  return (
+    <div
+      data-testid="pro-launch-audience"
+      role="group"
+      aria-label={t('workspace.composer.audienceLabel')}
+      className="flex shrink-0 items-center gap-0.5 rounded-lg bg-muted/60 p-0.5"
+    >
+      {COURSE_AUDIENCES.map((option) => {
+        const selected = option === audience;
+        return (
+          <button
+            key={option}
+            type="button"
+            data-testid={`pro-launch-audience-${option}`}
+            aria-pressed={selected}
+            title={hints[option]}
+            disabled={disabled}
+            onClick={() => onChange(option)}
+            className={cn(
+              'rounded-md px-2 py-1 text-[12px] leading-none transition-colors',
+              selected
+                ? 'bg-background text-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground',
+              disabled ? 'opacity-50' : '',
+            )}
+          >
+            {labels[option]}
+          </button>
+        );
+      })}
     </div>
   );
 }

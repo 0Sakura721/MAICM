@@ -2661,7 +2661,14 @@
       "retrySkills": "重试",
       "noSkillMatch": "没有匹配“{{query}}”的 Skill",
       "launchPlaceholder": "Опишите учебный опыт, который хотите создать",
-      "launchSend": "Начать сборку"
+      "launchSend": "Начать сборку",
+      "audienceLabel": "Аудитория",
+      "audiencePersonal": "Индивидуально",
+      "audienceClassroom": "Класс",
+      "audiencePersonalHint": "В темпе для самостоятельного изучения",
+      "audienceClassroomHint": "В темпе для учителя с целым классом",
+      "audiencePersonalDirection": "",
+      "audienceClassroomDirection": "Для всего класса"
     },
     "nav": {
       "search": "Поиск",

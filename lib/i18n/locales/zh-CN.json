@@ -2661,7 +2661,14 @@
       "retrySkills": "重试",
       "noSkillMatch": "没有匹配“{{query}}”的 Skill",
       "launchPlaceholder": "描述你想创造的学习体验",
-      "launchSend": "开始构建"
+      "launchSend": "开始构建",
+      "audienceLabel": "教学对象",
+      "audiencePersonal": "个人",
+      "audienceClassroom": "班级",
+      "audiencePersonalHint": "按一个人自己看的节奏出课",
+      "audienceClassroomHint": "按老师带着全班一起上的节奏出课",
+      "audiencePersonalDirection": "",
+      "audienceClassroomDirection": "给一个班上课"
     },
     "nav": {
       "search": "搜索",

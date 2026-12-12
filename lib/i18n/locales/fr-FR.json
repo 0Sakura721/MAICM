@@ -2661,7 +2661,14 @@
       "retrySkills": "重试",
       "noSkillMatch": "没有匹配“{{query}}”的 Skill",
       "launchPlaceholder": "Décrivez l'expérience d'apprentissage que vous souhaitez créer",
-      "launchSend": "Lancer la création"
+      "launchSend": "Lancer la création",
+      "audienceLabel": "Public",
+      "audiencePersonal": "Individuel",
+      "audienceClassroom": "Classe",
+      "audiencePersonalHint": "Rythmé pour une personne seule",
+      "audienceClassroomHint": "Rythmé pour un enseignant avec sa classe",
+      "audiencePersonalDirection": "",
+      "audienceClassroomDirection": "Pour une classe entière"
     },
     "nav": {
       "search": "Rechercher",

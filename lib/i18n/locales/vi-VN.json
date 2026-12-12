@@ -2661,7 +2661,14 @@
       "retrySkills": "重试",
       "noSkillMatch": "没有匹配“{{query}}”的 Skill",
       "launchPlaceholder": "Mô tả trải nghiệm học tập bạn muốn tạo",
-      "launchSend": "Bắt đầu tạo"
+      "launchSend": "Bắt đầu tạo",
+      "audienceLabel": "Đối tượng",
+      "audiencePersonal": "Cá nhân",
+      "audienceClassroom": "Lớp học",
+      "audiencePersonalHint": "Nhịp độ cho một người tự học",
+      "audienceClassroomHint": "Nhịp độ cho giáo viên dẫn cả lớp",
+      "audiencePersonalDirection": "",
+      "audienceClassroomDirection": "Cho cả lớp học"
     },
     "nav": {
       "search": "Tìm kiếm",

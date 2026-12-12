@@ -675,7 +675,24 @@ html:has(.home-page[data-mobile='true']) .home-settings-dialog {
   overflow-x: hidden;
 }
 
-/* On a genuinely narrow screen it becomes the full-screen sheet. */
+/*
+ * The full-screen sheet follows the viewport, not `data-mobile`.
+ *
+ * The rule above caps the width but leaves the dialog centred as a floating
+ * box with the page showing around it, which on a phone reads as a panel that
+ * failed to open: a narrow strip on the left, the home screen blurred behind it
+ * and no way to tell whether the rest of the settings exists below the fold.
+ *
+ * The block that used to do this was scoped to
+ * `html:has(.home-page[data-mobile='true'])`, and `data-mobile` is set from the
+ * same `matchMedia` query that the comment above says cannot be trusted in an
+ * Android WebView. So the fix is a media query on the viewport itself — the one
+ * measurement a WebView always reports correctly — rather than a flag that
+ * depends on JavaScript agreeing.
+ *
+ * 767px matches the rest of this file's breakpoints, so the phone layout turns
+ * over at the same width as the drawer and the composer do.
+ */
 @media (max-width: 767px) {
   .home-settings-dialog[data-slot='dialog-content'] {
     top: 0;
@@ -686,6 +703,11 @@ html:has(.home-page[data-mobile='true']) .home-settings-dialog {
     max-height: 100dvh;
     translate: none;
     transform: none;
+    border-radius: 0;
+    /* The sheet is the whole screen now, so it must paint its own background:
+       a transparent dialog over the blurred home is what made the old panel
+       look like a fragment of a page rather than a screen. */
+    background: var(--background);
   }
 }
 html:has(.home-page[data-mobile='true']) [data-slot='alert-dialog-content'] {

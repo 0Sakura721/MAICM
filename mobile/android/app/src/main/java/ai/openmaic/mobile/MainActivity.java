@@ -437,7 +437,7 @@ public class MainActivity extends ComponentActivity {
         settings.setSupportZoom(false);
         settings.setBuiltInZoomControls(false);
         // Neither overview mode nor a wide viewport: both make WebView lay the
-        // page out at a nominal desktop width and then scale it down, so CSS
+        // The page out at a nominal desktop width and then scale it down, so CSS
         // media queries see a viewport far wider than the phone. The settings
         // dialog is the visible casualty — it picks its `sm:` (≥640px) layout
         // and renders as a half-width panel whose right side is off-screen,
@@ -445,7 +445,21 @@ public class MainActivity extends ComponentActivity {
         // declares `width=device-width, initial-scale=1`, so plain device-width
         // layout is what it expects.
         settings.setLoadWithOverviewMode(false);
-        settings.setUseWideViewPort(false);
+        // TRUE, and the distinction matters: `setUseWideViewPort(false)` tells
+        // the WebView to lay the page out at its own default width and ignore
+        // the page's `<meta name="viewport">` entirely. That default is wide
+        // (980px or the physical width in CSS px), so every `sm:`/`md:`
+        // breakpoint matches and the whole app renders as a desktop layout
+        // squeezed onto a phone — a settings panel 3/4 the width of the screen
+        // with the page visible beside it, which is exactly the report that
+        // prompted this.
+        //
+        // `true` makes the WebView honour the meta tag, so `width=device-width`
+        // gives the page the phone's real CSS width and each breakpoint lands
+        // where it was written for. `setLoadWithOverviewMode(false)` stays: with
+        // a wide viewport honoured, overview mode would zoom the page out to fit
+        // a desktop width it no longer uses.
+        settings.setUseWideViewPort(true);
         // Font/webfont and XHR traffic is same-origin over http://127.0.0.1;
         // mixed-content blocking would otherwise drop requests the page makes
         // to absolute http URLs, and the CSP already permits only 'self'.

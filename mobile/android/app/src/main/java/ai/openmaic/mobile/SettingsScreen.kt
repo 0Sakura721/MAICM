@@ -78,14 +78,32 @@ fun buildSettingsView(
     onSave: (SettingsState) -> Unit,
     onCheckNow: (String) -> Unit,
 ): ComposeView = ComposeView(context).apply {
+    // A ComposeView added with MATCH_PARENT still measures its content unless
+    // the content itself asks to fill: a composable with no `fillMaxSize` is
+    // measured at its intrinsic width, and the view is then only that wide even
+    // though its LayoutParams say MATCH_PARENT. On this screen that produced a
+    // settings panel occupying the left two-fifths of the display, with the live
+    // page showing through to the right of it — a dialog that looks like it
+    // failed to open.
+    //
+    // `fillMaxSize` on a Box that wraps the screen is the fix, and it has to be
+    // here rather than inside `SettingsScreen`: that composable is also used at
+    // whatever size its parent gives it, and the requirement belongs to the host
+    // that mounts it full-screen.
     setContent {
         MiuixTheme(colors = maicmColors()) {
-            SettingsScreen(
-                initial = initial,
-                onCancel = onCancel,
-                onSave = onSave,
-                onCheckNow = onCheckNow,
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.White),
+            ) {
+                SettingsScreen(
+                    initial = initial,
+                    onCancel = onCancel,
+                    onSave = onSave,
+                    onCheckNow = onCheckNow,
+                )
+            }
         }
     }
 }

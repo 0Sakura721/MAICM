@@ -204,7 +204,10 @@ function GitHubStarCount() {
     return () => controller.abort();
   }, []);
 
-  if (stars === null) return null;
+  // Hide the count at zero. The badge is decoration for a repository people
+  // star; this deployment's own repository has none yet, and "★ 0" reads as a
+  // verdict rather than as a quiet badge. The pill still links to the repo.
+  if (stars === null || stars === 0) return null;
   return (
     <span className="ws-gh-stars" data-testid="pro-workspace-hero-github-stars">
       <Star className="size-3 fill-amber-400 text-amber-400" aria-hidden="true" />

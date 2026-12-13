@@ -643,25 +643,39 @@ body[data-maic-editor='true'] .editable-element-text li,
  */
 @media (max-width: 1023px) {
   .home-settings-dialog[data-slot='dialog-content'] {
+    /* The full-screen box, as `inset: 0`. The safe-area edges are NOT set here:
+       `home-mobile.css` owns them, and this block used to win against that file
+       with `!important` on `left`, which put the sheet under a notch. The
+       inset-side values are declared there, with the same `!important` this
+       block would otherwise beat it with — one owner per property, so the two
+       files cannot disagree again. */
     inset: 0 !important;
-    width: 100% !important;
+    width: auto !important;
     max-width: none !important;
     height: 100dvh !important;
     max-height: 100dvh !important;
     margin: 0 !important;
     border-radius: 0 !important;
     transform: none !important;
-    /* Cancel the centring by resetting the variables the utility reads, not by
-       declaring `translate: none`.
-       Tailwind's `-translate-x-1/2` compiles to
-       `translate: var(--tw-translate-x) var(--tw-translate-y)`, and the minifier
-       folds `transform: none` together with `translate: none` into a single
-       `transform: translate(0)` — dropping the `translate` reset. Measured on the
-       shipped stylesheet, the sheet then sat at (-198, -450) with a full-screen
-       width: worse than the bug being fixed. Custom properties survive
-       minification, so overriding the inputs is the version that holds. */
-    --tw-translate-x: 0 !important;
-    --tw-translate-y: 0 !important;
+    /* Cancel the centring on the property that does the centring.
+       Tailwind's `-translate-x-1/2` / `-translate-y-1/2` emit
+       `translate: var(--tw-translate-x) var(--tw-translate-y)`, and
+       overriding those two inputs looked like the way to cancel it. It is not:
+       `translate` is evaluated inside the utility's own rule, so an
+       `!important` on the custom properties here does not change what that
+       rule computes — measured on the compiled sheet, the sheet stayed at
+       (-414, 415) with `translate: -50% -50%`. The declaration itself has to
+       be overridden, which needs the same `!important` the utilities do not
+       have.
+
+       `translate: none` rather than `translate: 0`: both cancel the shift, and
+       `none` cannot be folded together with anything by the minifier. The
+       earlier attempt wrote `translate: none` next to `transform: none` and the
+       compressor merged the pair into `transform: translate(0)`, dropping the
+       reset — which is why this block also keeps `translate` away from
+       `transform` by keeping `transform: none` and stating `translate`
+       separately, both with `!important`. */
+    translate: none !important;
     /* The sheet is the whole screen, so it paints its own surface: a
        transparent dialog over the dimmed page is what made the old panel look
        like a fragment. */

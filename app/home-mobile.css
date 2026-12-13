@@ -534,6 +534,34 @@ html:has(.home-page[data-mobile='true']) {
   scrollbar-gutter: auto;
   overflow-y: hidden;
 }
+
+/*
+ * The settings sheet spans the safe area, not the glass.
+ *
+ * `globals.css` makes it full screen with `inset: 0 !important`, which is right
+ * about the height and wrong about the horizontal edges on a phone with a
+ * notch: the sheet starts under the cutout. That block cannot fix it from where
+ * it sits without owning `left` too, so the correction lives here with the same
+ * `!important` — the two are one decision, stated in one place per property.
+ *
+ * These read `env()` rather than `var(--safe-area-left)`. The custom property
+ * is the natural spelling, and it does not work: its initial value is an
+ * `env()` call, and a consumer inside a media rule substitutes 0 from it no
+ * matter what the property reads back as — measured on the compiled sheet, with
+ * the variable resolving to 59px on the element itself and `left` still
+ * computing to 0px. The same rule with `env()` works, and so does the same rule
+ * against a variable whose initial value is a literal. Reading `env()` here
+ * keeps the value.
+ */
+@media (max-width: 1023px) {
+  .home-settings-dialog[data-slot='dialog-content'] {
+    left: env(safe-area-inset-left, 0px) !important;
+    width: calc(
+      100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)
+    ) !important;
+    right: auto !important;
+  }
+}
 .home-mobile-delete-confirm {
   position: absolute;
   inset: 0;
@@ -700,17 +728,9 @@ html:has(.home-page[data-mobile='true']) .home-settings-dialog {
  */
 @media (max-width: 767px) {
   .home-settings-dialog[data-slot='dialog-content'] {
-    top: 0;
-    left: var(--safe-area-left, 0px);
-    width: calc(100vw - var(--safe-area-left, 0px) - var(--safe-area-right, 0px));
-    max-width: none;
-    height: 100dvh;
-    max-height: 100dvh;
-    /* See the note on the `:has()` block above: the custom-property form is the
-       one that survives minification. */
-    --tw-translate-x: 0;
-    --tw-translate-y: 0;
-    transform: none;
+    /* The sheet's box is owned by `globals.css` (it applies to every viewport
+       under 1023px, which includes this one). Only the appearance is set here,
+       so the two files cannot disagree about the geometry. */
     border-radius: 0;
     /* The sheet is the whole screen now, so it must paint its own background:
        a transparent dialog over the blurred home is what made the old panel

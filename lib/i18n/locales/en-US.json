@@ -2667,7 +2667,6 @@
       "audienceClassroom": "Class",
       "audiencePersonalHint": "Paced for one person studying alone",
       "audienceClassroomHint": "Paced for a teacher running the whole class",
-      "audiencePersonalDirection": "",
       "audienceClassroomDirection": "For a whole class"
     },
     "nav": {

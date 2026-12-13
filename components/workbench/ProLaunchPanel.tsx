@@ -489,10 +489,14 @@ export function ProLaunchPanel({
         // reads. A separate parameter would need its own contract and a place in
         // the generation prompts; a clause in the first message needs neither.
         //
-        // `personal` resolves to an empty clause, so the default course reads as
-        // it always did — no prefix in the title for a choice nobody made.
+        // `personal` carries no clause at all: the mode means "no prefix", so
+        // there is nothing to translate for it. Its slot is written as a literal
+        // rather than through `t()` for that reason — a `t()` call here would
+        // need an entry that resolves to "", which the i18n guard rejects (a key
+        // that resolves to nothing is indistinguishable from a missing one) and
+        // which i18next answers with the key itself whenever an entry is absent.
         prompt: withAudience(text, audience, {
-          personal: t('workspace.composer.audiencePersonalDirection'),
+          personal: '',
           classroom: t('workspace.composer.audienceClassroomDirection'),
         }),
         ...(materials.materials.length ? { materials: materials.materials } : {}),
@@ -663,11 +667,7 @@ export function ProLaunchPanel({
             onClick={openSkillMenu}
           />
           <div className="flex-1" />
-          <AudienceSwitch
-            audience={audience}
-            disabled={submitting}
-            onChange={setAudience}
-          />
+          <AudienceSwitch audience={audience} disabled={submitting} onChange={setAudience} />
           <VoiceButton
             key={focusSignal}
             testId="pro-launch-voice-button"

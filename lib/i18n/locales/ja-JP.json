@@ -2667,7 +2667,6 @@
       "audienceClassroom": "クラス",
       "audiencePersonalHint": "一人で自学する前提のペースで作成",
       "audienceClassroomHint": "教師がクラス全体を進める前提のペースで作成",
-      "audiencePersonalDirection": "",
       "audienceClassroomDirection": "クラス全体への授業"
     },
     "nav": {

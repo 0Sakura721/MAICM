@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GITHUB_STARS_FAILURE_TTL_MS, GITHUB_STARS_TTL_MS } from '@/lib/server/github-stars';
+import { OPENMAIC_GITHUB_REPO } from '@/lib/workbench/github-stars';
 
 /** Re-import the route so each test starts with an empty cache. */
 async function loadGet(): Promise<() => Promise<Response>> {
@@ -39,7 +40,11 @@ describe('GET /api/github-stars', () => {
     expect(await starsFrom(GET)).toBe(12400);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe('https://api.github.com/repos/THU-MAIC/OpenMAIC');
+    // Derived from the public link, not pinned to a literal: the repository was
+    // renamed once already, and a test that restates the name goes red for a
+    // rename while saying nothing about whether the route builds the URL right
+    // (`tests/workbench/github-stars.test.ts` has the same note).
+    expect(url).toBe(`https://api.github.com/repos/${OPENMAIC_GITHUB_REPO}`);
     expect((init.headers as Record<string, string>).Authorization).toBeUndefined();
 
     now += GITHUB_STARS_TTL_MS - 1;

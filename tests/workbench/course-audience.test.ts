@@ -48,6 +48,19 @@ describe('withAudience', () => {
       'Class: topic',
     );
   });
+
+  it('adds nothing for the default mode even when its directive is not empty', () => {
+    // The mode means "no clause", not "a clause that happens to be empty". The
+    // catalogue could keep returning the key for that entry — a test double, a
+    // backend that treats "" as missing, a locale that fell back — and the
+    // default course title must not grow a prefix because of it.
+    expect(
+      withAudience('photosynthesis', 'personal', {
+        personal: 'workspace.composer.audiencePersonalDirection',
+        classroom: 'For a whole class',
+      }),
+    ).toBe('photosynthesis');
+  });
 });
 
 describe('courseAudienceOf', () => {

@@ -2667,7 +2667,6 @@
       "audienceClassroom": "학급",
       "audiencePersonalHint": "혼자 학습하는 속도에 맞춰 생성",
       "audienceClassroomHint": "교사가 학급 전체를 이끄는 속도에 맞춰 생성",
-      "audiencePersonalDirection": "",
       "audienceClassroomDirection": "학급 전체 수업"
     },
     "nav": {

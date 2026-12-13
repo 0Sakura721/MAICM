@@ -25,10 +25,11 @@ export const COURSE_AUDIENCES: readonly CourseAudience[] = ['personal', 'classro
  * in the course title. Holding it in the catalogue also means an English
  * interface sends an English direction.
  *
- * `personal` is expected to resolve to an empty string. A default that wrote
- * itself in would put a clause in front of every course title a user ever
- * creates — noise in the rail for a choice nobody made. The absence of a clause
- * is what "personal" means.
+ * `personal` is never read: the mode itself means "no clause" (see
+ * {@link withAudience}). A default that wrote itself in would put a clause in
+ * front of every course title a user ever creates — noise in the rail for a
+ * choice nobody made. The catalogue still carries the key, empty, so the two
+ * modes stay symmetric for translators.
  */
 export type AudienceDirectives = Readonly<Record<CourseAudience, string>>;
 
@@ -45,6 +46,13 @@ export function withAudience(
 ): string {
   const trimmed = topic.trim();
   if (!trimmed) return topic;
+  // The personal branch never reads its directive. It used to, and relied on the
+  // catalogue supplying "" for it — which put the *key* in front of the topic the
+  // moment anything returned the key for a missing or empty entry (a translation
+  // backend that treats "" as absent, a test double, a locale that fell back).
+  // "Personal adds nothing" is a property of the mode, not of a string, so it is
+  // stated here rather than delegated to copy.
+  if (audience === 'personal') return topic;
   const directive = directives[audience].trim();
   // ASCII colon, not the full-width one: this module sits under `lib/workbench`,
   // which a test sweeps for hardcoded CJK copy, and `：` is a CJK character. The

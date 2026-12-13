@@ -2667,7 +2667,6 @@
       "audienceClassroom": "Clase",
       "audiencePersonalHint": "Ritmo para una persona estudiando sola",
       "audienceClassroomHint": "Ritmo para un docente con todo el grupo",
-      "audiencePersonalDirection": "",
       "audienceClassroomDirection": "Para toda la clase"
     },
     "nav": {

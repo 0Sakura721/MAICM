@@ -44,6 +44,17 @@ const PORT = 7411;
 const BASE = `http://127.0.0.1:${PORT}`;
 const BOOT_TIMEOUT_MS = 180_000;
 
+/**
+ * Servers started in place of the first one, for cleanup to end.
+ *
+ * The restart check kills the original and spawns a replacement; without this the
+ * replacement outlives the script. Its stdout pipe is an open handle, so Node
+ * never becomes idle, and the process hangs after the last log line — in CI the
+ * job was reported as cancelled rather than successful even though `PASS` had
+ * printed.
+ */
+const spawnedForRestart = [];
+
 function log(...args) {
   console.log('[verify-runtime]', ...args);
 }
@@ -446,10 +457,14 @@ async function exerciseRestartSurvival(payloadDir, dataRoot, child, output, owne
     output.push(text);
     process.stderr.write(text);
   });
-  // Do not patch `child`: cleanup() closes over the original handle and killing a
-  // dead process is harmless. The replacement is left running for cleanup's
-  // sweep of the data directory, and it exits with the parent.
+  // Do not patch `child`: cleanup() closes over the original handle. The
+  // replacement is registered instead, because it is the process actually
+  // holding the port and the data directory, and cleanup has to end it or the
+  // script never returns — its stdout pipe keeps this process alive, and in CI
+  // that showed as the whole job being cancelled after PASS had already printed.
   child.removeAllListeners('exit');
+  spawnedForRestart.length = 0;
+  spawnedForRestart.push(revived);
 
   // A second boot with the payload already unpacked. The 180 s first-boot
   // timeout would let this step alone consume most of the job's budget, which is
@@ -518,13 +533,31 @@ async function main() {
   });
 
   const cleanup = async () => {
-    if (exitCode === undefined) {
-      child.kill('SIGTERM');
-      await new Promise((resolve) => {
-        child.once('exit', resolve);
-        setTimeout(resolve, 10_000);
-      });
-      if (exitCode === undefined) child.kill('SIGKILL');
+    // Every server this run started, not just the first: the restart check
+    // replaces it, and the replacement is the one holding the port.
+    const servers = [child, ...spawnedForRestart];
+    for (const server of servers) {
+      if (server.exitCode !== null || server.signalCode !== null) continue;
+      server.kill('SIGKILL');
+    }
+    // Wait for the pipes to close rather than for a duration: an open stdout
+    // stream is what keeps this process alive, so the wait has to be on the end
+    // of the stream, with a cap so a wedged child cannot hang the job.
+    const alive = servers.filter(
+      (server) => server.exitCode === null && server.signalCode === null,
+    );
+    if (alive.length > 0) {
+      await Promise.race([
+        Promise.all(
+          alive.map(
+            (server) =>
+              new Promise((resolve) => {
+                server.once('exit', resolve);
+              }),
+          ),
+        ),
+        new Promise((resolve) => setTimeout(resolve, 10_000)),
+      ]);
     }
     if (keepPayload) {
       log('keeping', dataRoot, '(pass --keep to inspect the inflated payload)');
@@ -555,3 +588,8 @@ async function main() {
 }
 
 await main();
+// Exit explicitly. The child processes are gone by now, but their `stdout` and
+// `stderr` streams are still attached to this process and an open pipe keeps
+// Node from becoming idle — the script would print PASS and then hang, which in
+// CI is reported as a cancelled job rather than a passing one.
+process.exit(process.exitCode ?? 0);

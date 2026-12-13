@@ -94,6 +94,16 @@ public class MainActivity extends ComponentActivity {
     private View splash;
     /** The native settings screen while it is up; null when it is not. */
     private View settingsView;
+    /**
+     * The course model's thinking settings, shared with the settings screen.
+     *
+     * Built once and kept, rather than per screen: the answer arrives from the
+     * page asynchronously, and a host that lived only as long as one opening
+     * would drop a save that was still in flight when the user closed the
+     * screen. Its `send` hands the JSON to the page, which owns the owner
+     * cookie the request needs (see {@link #putModelThinking}).
+     */
+    private ModelThinkingHost thinkingHost;
     /** The activity's root container; see [buildLayout]. */
     private FrameLayout root;
     private TextView splashStatus;
@@ -262,6 +272,19 @@ public class MainActivity extends ComponentActivity {
         // The gear on the home screen opens the same native settings panel the
         // activity already owns; it was reachable only from the library before.
         shell.setSettingsHandler(this::showSettingsDialog);
+        // The settings screen's thinking row writes through the page, for the
+        // reason requestCourses reads through it: the owner cookie is
+        // HttpOnly, and a change sent from this process would be applied to
+        // nobody's workspace.
+        //
+        // An explicit lambda rather than `this::putModelThinking`: Kotlin's
+        // `(String) -> Unit` is `Function1<String, Unit>`, and Java cannot
+        // adapt a `void` method reference to it ("void cannot be converted to
+        // Unit"). A body that returns `Unit.INSTANCE` can.
+        thinkingHost = new ModelThinkingHost(body -> {
+            putModelThinking(body);
+            return kotlin.Unit.INSTANCE;
+        });
         // Hidden until the first paint: the splash owns the screen while the
         // runtime unpacks, and two loading screens would just compete.
         shell.setVisible(false);
@@ -568,6 +591,14 @@ public class MainActivity extends ComponentActivity {
                 // document.
                 requestCourses(view);
                 injectFileSaveBridge(view);
+                // A settings screen opened from the splash asked for the model
+                // settings before this page existed and was told so. Now the
+                // bridge is there: ask again rather than leaving the row on the
+                // error the user was shown a second ago.
+                if (isSettingsOpen() && thinkingHost != null && thinkingHost.getState() == null) {
+                    thinkingHost.load();
+                    requestModelThinking();
+                }
             }
         });
 
@@ -920,6 +951,53 @@ public class MainActivity extends ComponentActivity {
         }
 
         /**
+         * `GET /api/model-config` answered, verbatim.
+         *
+         * The same view the web settings dialog reads, so the native row and the
+         * web card cannot disagree about a model's levels: both come from one
+         * server response rather than from a table kept in two places.
+         */
+        @JavascriptInterface
+        public void onModelConfig(String json) {
+            if (json == null) return;
+            runOnUiThread(() -> {
+                if (thinkingHost != null) thinkingHost.accept(json);
+            });
+        }
+
+        /** The read failed. Reported on the row instead of leaving it loading. */
+        @JavascriptInterface
+        public void onModelConfigFailed(String reason) {
+            final String why = reason == null || reason.isEmpty() ? "读取模型设置失败。" : reason;
+            runOnUiThread(() -> {
+                if (thinkingHost != null) thinkingHost.fail(why);
+            });
+        }
+
+        /** `PUT /api/model-config` answered with the new view. */
+        @JavascriptInterface
+        public void onModelThinkingSaved(String json) {
+            if (json == null) return;
+            runOnUiThread(() -> {
+                if (thinkingHost != null) thinkingHost.saved(json);
+            });
+        }
+
+        /**
+         * The write was refused. A conflict is the interesting one: the
+         * revision moved (the web page, or a second tap), so the row is stale
+         * and has to be read again rather than shown as if it had been saved.
+         */
+        @JavascriptInterface
+        public void onModelThinkingFailed(String reason) {
+            final String why = reason == null || reason.isEmpty() ? "保存失败。" : reason;
+            runOnUiThread(() -> {
+                if (thinkingHost != null) thinkingHost.saveFailed(why);
+                requestModelThinking();
+            });
+        }
+
+        /**
          * `{ id, prompt }` once `POST /api/agent/sessions` has minted a session.
          *
          * The session is the classroom's address: opening it puts the workbench
@@ -1008,6 +1086,107 @@ public class MainActivity extends ComponentActivity {
                         + ".then(function(r){return r.ok?r.json():{stages:[]}})"
                         + ".then(function(d){openmaicNative.onCourses(JSON.stringify(d))})"
                         + ".catch(function(){openmaicNative.onCourses('{\"stages\":[]}')});"
+                        + "return 'asked';"
+                        + "})()",
+                null);
+    }
+
+    /**
+     * Read the course model's thinking settings from the page.
+     *
+     * `GET /api/model-config`, not a native HTTP request: the owner identity is
+     * an HttpOnly cookie this process cannot read, so a request made here would
+     * be answered for a fresh anonymous owner with no model configured. The page
+     * is already on that origin with that cookie, which is why every other
+     * server read in this class goes the same way.
+     *
+     * Not guarded by a `window` flag (unlike the course list): opening the
+     * settings screen is a deliberate act, and each opening should see the
+     * current value — including one the web page changed while it was closed.
+     */
+    private void requestModelThinking() {
+        if (webView == null) {
+            if (thinkingHost != null) thinkingHost.fail("本地服务还没有准备好。");
+            return;
+        }
+        webView.evaluateJavascript(
+                "(function(){"
+                        + "if(!window.openmaicNative){return 'no-bridge';}"
+                        + "fetch('/api/model-config',{credentials:'same-origin',"
+                        + "cache:'no-store'})"
+                        + ".then(function(r){"
+                        + "  if(r.status===404){"
+                        + "    openmaicNative.onModelConfigFailed('这个版本没有把模型设置存在服务端。');"
+                        + "    return null;"
+                        + "  }"
+                        + "  if(!r.ok){"
+                        + "    openmaicNative.onModelConfigFailed('HTTP '+r.status);"
+                        + "    return null;"
+                        + "  }"
+                        + "  return r.text();"
+                        + "})"
+                        + ".then(function(t){if(t){openmaicNative.onModelConfig(t);}})"
+                        + ".catch(function(e){"
+                        + "  openmaicNative.onModelConfigFailed(String(e && e.message || e));"
+                        + "});"
+                        + "return 'asked';"
+                        + "})()",
+                // The script answers `no-bridge` (and nothing else) when the
+                // page has not loaded yet; the settings screen can be opened
+                // from the splash before it has. Without this the row would sit
+                // on "正在读取…" forever. `onPageFinished` asks again once the
+                // bridge exists.
+                value -> {
+                    if ("\"no-bridge\"".equals(value) && thinkingHost != null) {
+                        thinkingHost.fail("本地服务还没有准备好，稍后再试。");
+                    }
+                });
+    }
+
+    /**
+     * Write one thinking change from the page.
+     *
+     * The body is built in Kotlin (`modelThinkingChangeBody`), where it can be
+     * tested without a device; this only hands it over and reports the answer.
+     * `Content-Type` is required: the route parses the body as JSON and answers
+     * 400 without it.
+     */
+    private void putModelThinking(String body) {
+        if (webView == null) {
+            if (thinkingHost != null) thinkingHost.saveFailed("本地服务还没有准备好。");
+            return;
+        }
+        String encoded = JSONObject.quote(body);
+        webView.evaluateJavascript(
+                "(function(){"
+                        + "var body = " + encoded + ";"
+                        + "fetch('/api/model-config',{"
+                        + "  method:'PUT',"
+                        + "  credentials:'same-origin',"
+                        + "  headers:{'Content-Type':'application/json'},"
+                        + "  body:body"
+                        + "})"
+                        + ".then(function(r){"
+                        + "  return r.text().then(function(t){return {ok:r.ok,status:r.status,text:t};});"
+                        + "})"
+                        + ".then(function(a){"
+                        + "  if(a.ok){openmaicNative.onModelThinkingSaved(a.text);return;}"
+                        + "  var why = 'HTTP '+a.status;"
+                        + "  try{"
+                        + "    var e = JSON.parse(a.text);"
+                        + "    if(e && e.error && e.error.code==='CONFLICT'){"
+                        + "      why='设置已在别处更改，已经重新读取。';"
+                        + "    } else if(e && e.error && e.error.code==='SLOT_LOCKED'){"
+                        + "      why='管理员已固定这项，未更改。';"
+                        + "    } else if(e && e.error && e.error.message){"
+                        + "      why=e.error.message;"
+                        + "    }"
+                        + "  }catch(ignored){}"
+                        + "  openmaicNative.onModelThinkingFailed(why);"
+                        + "})"
+                        + ".catch(function(e){"
+                        + "  openmaicNative.onModelThinkingFailed(String(e && e.message || e));"
+                        + "});"
                         + "return 'asked';"
                         + "})()",
                 null);
@@ -1612,11 +1791,28 @@ public class MainActivity extends ComponentActivity {
      */
     private void showSettingsDialog() {
         if (settingsView != null) return;
+        if (thinkingHost == null) {
+            // buildLayout always runs first, so this is unreachable in practice;
+            // it is here so a future caller cannot open the screen with a null
+            // host and get a MissingParameterException from the composable.
+            thinkingHost = new ModelThinkingHost(body -> {
+                putModelThinking(body);
+                return kotlin.Unit.INSTANCE;
+            });
+        }
         SettingsState initial = SettingsScreenKt.readSettingsState(
                 this, UpdateChecker.installedVersion(this));
+        // Reading the model settings is a request the page has to make: the
+        // owner cookie is HttpOnly, so a fetch from this process would come
+        // back owning nothing (see requestCourses for the same arrangement).
+        // Kicked off here rather than by the composable so the answer can land
+        // before the screen is even drawn on a warm start.
+        thinkingHost.load();
+        requestModelThinking();
         View view = SettingsScreenKt.buildSettingsView(
                 this,
                 initial,
+                thinkingHost,
                 // Explicit lambdas, not method references: Kotlin's `() -> Unit`
                 // is `Function0<Unit>` on the Java side, and a `void` method
                 // reference cannot satisfy it ("void cannot be converted to

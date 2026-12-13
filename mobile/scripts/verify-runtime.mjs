@@ -292,6 +292,59 @@ async function exercisePersistence() {
   }
   log('workspace route serves (workbench gate is on)');
 
+  // The native settings screen's thinking row reads this route and writes it
+  // back (mobile/.../ModelThinking.kt). It is checked here because the row is
+  // built from fields this response carries, and every way they can go missing
+  // looks the same on a phone: a row that says "这个模型没有可调的思考强度".
+  //
+  // The assertions mirror `parseModelThinking`: the slot list, the `llm` entry,
+  // its `effective` and `locked` fields, and — when a model is assigned — the
+  // provider's chat catalogue entry the thinking capability hangs off.
+  const settings = await call('/api/model-config');
+  if (settings.status === 404) {
+    throw new Error(
+      '/api/model-config answered 404: server persistence is off, so the model ' +
+        'settings screen has nothing to read',
+    );
+  }
+  if (!settings.ok) {
+    throw new Error(`/api/model-config responded ${settings.status}`);
+  }
+  const view = await settings.json();
+  if (!Array.isArray(view.slots) || !Array.isArray(view.providers)) {
+    throw new Error('/api/model-config answered without slots/providers arrays');
+  }
+  if (!('revision' in view)) {
+    throw new Error('/api/model-config answered without a revision to write against');
+  }
+  const llm = view.slots.find((entry) => entry.slot === 'llm');
+  if (!llm) throw new Error('/api/model-config has no llm slot');
+  if (typeof llm.locked !== 'boolean' || !llm.effective || !('status' in llm.effective)) {
+    throw new Error(`the llm slot is missing locked/effective: ${JSON.stringify(llm)}`);
+  }
+  if (llm.effective.status === 'assigned') {
+    const assigned = view.providers
+      .find((provider) => provider.id === llm.effective.providerId)
+      ?.capabilities?.chat?.models?.find((model) => model.id === llm.effective.modelId);
+    if (!assigned) {
+      throw new Error(
+        `the llm slot resolves to ${llm.effective.providerId}:${llm.effective.modelId}, ` +
+          'which the providers list does not offer',
+      );
+    }
+    log(
+      'model settings: llm ->',
+      `${llm.effective.providerId}:${llm.effective.modelId}`,
+      'thinking =',
+      assigned.capabilities?.thinking?.control ?? 'none',
+    );
+  } else {
+    // Not a failure: a fresh install has no model, and the row's job in that
+    // state is to say so and point at the web screen. Asserting otherwise would
+    // make CI depend on a configured model it does not have.
+    log('model settings: llm unassigned (the row will ask for a model)');
+  }
+
   // The owner cookie and the course just created, for the restart check. The
   // library is per owner: a second call that minted a fresh cookie would see an
   // empty list and fail for the wrong reason.

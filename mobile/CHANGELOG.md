@@ -12,6 +12,38 @@ MAICM 的 Android 版本变更记录。
 
 ---
 
+## [v1.6.3-m4] — 2026-12-13
+
+思考强度（reasoning effort）现在能在手机原生设置里调，不用再跳「网页版」。顺带修了大退后重连时重复启动运行时的问题。
+
+### 新增
+
+- **原生设置里的「课程模型」一栏**。设置面板顶部新增一节：显示当前课程模型的名字与 `provider:model`，并给出这个模型支持的思考档位。DeepSeek 是 `关闭 / 高 / 最大`，Gemini 是 `最少 / 低 / 中 / 高`，MiniMax 这类是 `关闭 / 开启`，Qwen、SiliconFlow 这类还会多一个 token 预算步进器。
+  - 档位列表来自服务端 `GET /api/model-config` 返回的 `capabilities.thinking`，不是客户端写死的表。哪个厂商支持哪些档位由模型目录决定，新增模型不需要改客户端。
+  - 写入走 `PUT /api/model-config`（`{kind:'slots'}`），与网页版「课程模型配置」的改动完全同一份数据。改动会保留 assignment 里的其它字段（备用模型、agent 传输方式），只替换 `thinking`——网页版的 `thinkingChange` 也是这么合并的。
+  - **写在 WebView 里执行**。owner cookie 是 HttpOnly，从 Java 侧直接发请求会是一个"什么都不拥有"的新匿名身份，写进去等于没写。所以读取和写入都由页面里的 `fetch` 发起，结果通过已有的 `openmaicNative` 桥回传。
+- **模型没配好时给出下一步**。没设课程模型 → 提示去网页版选一次；模型不支持思考 → 明确说"这个模型没有可调的思考强度"；管理员锁定了这个环节 → 说明被固定。空着一行不显示会看起来像界面坏了。
+
+### 修复
+
+- **大退后回来，运行时被重复启动**。`MainActivity.onCreate` 里判断 `savedInstanceState == null && bootStarted.compareAndSet(...)`，而 `bootStarted` 是**实例字段**——进程还活着、Activity 被系统重建（旋转、内存回收）时会尝试第二次 `node::Start`，每个进程只能跑一次，必然失败；`START_STICKY` 重启服务后也没人把运行时拉起来。
+  - 现在先探测端口：已在监听就调 `adoptRunningServer()` 接管（收启动页、`loadUrl`、请求课程列表、拉起前台服务），不重启运行时。正在跑的那一步不会被作废。
+  - `portAcceptsConnections()` 挪到后台线程（500ms 超时不能卡主线程），并修掉里面被压平成 `return true` 的分支。
+
+### 验证
+
+- `ModelThinkingTest`（14 个用例）：解析服务端视图、保留 assignment 其它字段、档位映射成 `openmaic.yml` 认的 `thinking` 结构、预算越界不外发、连点两次只写一次。
+- `SettingsThinkingRowTest`（4 个 Robolectric 用例）：行能画出来、点「最大」写出 `{"effort":"max"}`、没配模型时显示提示而不留空、读取失败时保留屏幕其余部分。
+- `tools/check-thinking-body.mjs`：把 Kotlin 生成的那几种 body 交给服务端真实的 `checkModelConfigShape` 校验，并确认 `agent` 环节拒绝 effort、`llm` 环节接受——这正是这一行只写 `llm` 的原因。
+- `mobile/scripts/verify-runtime.mjs` 增加 `/api/model-config` 的运行时检查：`llm` slot 存在、带 `locked`/`effective`、指向的模型在 providers 里能找到。这一条在 CI 的真实 payload 上跑，不是替身。
+
+### 已知限制
+
+- 带工具调用的对话（工作台）只发「开启思考」，档位不生效——这是 `lib/ai/providers.ts` 的 deepseek 适配器行为，不是这次改动引入的。课程生成（大纲、内容）不带工具，档位生效。
+- `agent` 环节在 `lib/config/model-slots.ts` 里标了 `noThinkingEffort`，因为它要工具调用，所以那一环节不提供档位。
+
+---
+
 ## [v1.6.3-m3] — 2026-12-12
 
 修复设置面板在手机上只占四分之三宽、右侧露出页面的问题。上一版（m2）试过一次但没生效，这次改了根因。

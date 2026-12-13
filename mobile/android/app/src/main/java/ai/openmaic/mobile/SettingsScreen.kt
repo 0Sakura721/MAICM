@@ -25,10 +25,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.basic.Text
@@ -74,6 +76,7 @@ fun readSettingsState(context: android.content.Context, versionName: String): Se
 fun buildSettingsView(
     context: android.content.Context,
     initial: SettingsState,
+    thinking: ModelThinkingHost,
     onCancel: () -> Unit,
     onSave: (SettingsState) -> Unit,
     onCheckNow: (String) -> Unit,
@@ -99,6 +102,7 @@ fun buildSettingsView(
             ) {
                 SettingsScreen(
                     initial = initial,
+                    thinking = thinking,
                     onCancel = onCancel,
                     onSave = onSave,
                     onCheckNow = onCheckNow,
@@ -117,12 +121,17 @@ fun buildSettingsView(
  * it was that the one screen with system-styled widgets looked like a different
  * app from everything around it.
  *
- * Deliberately still minimal: providers and model settings already have a web
- * screen. This is only for switches that belong to the shell around the page.
+ * Two kinds of row. The switches belong to the shell around the page (local
+ * networks, update channel). The course-model row is the one exception: it
+ * reads and writes the same server setting the web screen does, because the
+ * thinking strength changes what every generated course looks like and asking
+ * a phone user to open a browser to reach it was the wrong trade. Picking a
+ * provider and key still belongs to the web screen, which has a form.
  */
 @Composable
 internal fun SettingsScreen(
     initial: SettingsState,
+    thinking: ModelThinkingHost? = null,
     onCancel: () -> Unit,
     onSave: (SettingsState) -> Unit,
     onCheckNow: (String) -> Unit,
@@ -165,6 +174,9 @@ internal fun SettingsScreen(
                 .verticalScroll(scroll)
                 .padding(horizontal = 20.dp, vertical = 8.dp),
         ) {
+            SectionHeader("课程模型")
+            ThinkingRow(thinking)
+
             SectionHeader("本地服务")
             SwitchRow(
                 title = "允许访问局域网模型服务",
@@ -239,6 +251,197 @@ internal fun SettingsScreen(
             }
             Spacer(modifier = Modifier.height(32.dp))
         }
+    }
+}
+
+/**
+ * The course model's thinking strength, or why it cannot be changed here.
+ *
+ * This row exists because the alternative was "open 网页版, find the gear, open
+ * 课程模型配置, tap the card". A switch that changes how every generated course
+ * reads should not require leaving the screen you are configuring, so the
+ * values come from the same server view the web control reads (see
+ * [ModelThinkingHost]) and the change is the same one it writes.
+ *
+ * Every state is drawn, including the ones with nothing to offer: a row that
+ * silently disappears when no model is set reads as a broken build, and the
+ * sentence it shows instead ("还没有设置课程模型") is the instruction the user
+ * actually needs.
+ */
+@Composable
+private fun ThinkingRow(host: ModelThinkingHost?) {
+    val colors = MiuixTheme.colorScheme
+    if (host == null) return
+    // Only a usable state reaches the control; an unavailable one falls through
+    // to the sentence explaining why. Taking it once here is what lets the
+    // `return@Column` below narrow the type for the rest of the composable,
+    // which a second `host.state` read would not (a custom getter defeats the
+    // smart cast).
+    val state = host.state?.takeIf { it.available }
+
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        if (state == null) {
+            val why = host.state?.note
+            Text(
+                text = if (host.loading) "正在读取模型设置…" else
+                    (why ?: host.message ?: "还没有设置课程模型。"),
+                style = MiuixTheme.textStyles.footnote1,
+                color = if (host.loading) colors.onSurfaceVariantSummary else colors.onSurface,
+            )
+            if (!host.loading) {
+                Hint(
+                    // A model the catalogue knows without thinking, or a
+                    // workspace with no model yet: both are answered by the
+                    // web screen, so point at it instead of leaving the reader
+                    // with a statement and no next step.
+                    if (why != null) "课程模型决定了课程的内容与难度，选好模型后这里就能调思考强度。"
+                    else "读不到设置时，可以在「网页版」→ 设置 → 课程模型配置里查看。",
+                )
+            }
+            return@Column
+        }
+
+        Text(
+            text = state.modelLabel,
+            style = MiuixTheme.textStyles.body1,
+            color = colors.onSurface,
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = state.modelRef,
+            style = MiuixTheme.textStyles.footnote2,
+            color = colors.onSurfaceVariantSummary,
+        )
+
+        // A budget-only model has no on/off to draw: only the number moves.
+        if (state.values.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFFF2F2F6))
+                    .padding(2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                for (value in state.values) {
+                    val selected = value == state.current
+                    Text(
+                        text = thinkingLabel(value),
+                        style = MiuixTheme.textStyles.footnote1,
+                        fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                        color = if (selected) Color(0xFF1A1A22) else Color(0xFF8A8A99),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (selected) Color.White else Color.Transparent)
+                            // A tap on the current level would write an identical
+                            // assignment, bumping the revision and reloading the
+                            // row for no change.
+                            .then(
+                                if (!selected && !host.saving) {
+                                    Modifier.clickable { host.saveThinking(value) }
+                                } else {
+                                    Modifier
+                                },
+                            )
+                            .padding(vertical = 8.dp),
+                    )
+                }
+            }
+        }
+
+        // A token budget, for the models whose depth is a number rather than a
+        // level. The stepper is drawn instead of a text field: the value has a
+        // fixed range and a step, and a numeric field on a phone keyboard is a
+        // worse way to move along a grid than two buttons.
+        val min = state.budgetMin
+        val max = state.budgetMax
+        if (min != null && max != null && (state.control == "toggle-budget" || state.control == "budget-only")) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "思考预算",
+                    style = MiuixTheme.textStyles.body1,
+                    color = colors.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                StepButton("−") { host.stepBudget(-1) }
+                Text(
+                    text = state.budget?.toString() ?: "—",
+                    style = MiuixTheme.textStyles.body1,
+                    color = colors.onSurface,
+                    modifier = Modifier.padding(horizontal = 14.dp),
+                )
+                StepButton("＋") { host.stepBudget(1) }
+            }
+            Hint("$min–$max tokens，步长 ${state.budgetStep ?: 1024}。数字越大，模型想得越久。")
+        }
+
+        if (state.values.isNotEmpty() && state.control == "effort") {
+            Hint(
+                when (state.current) {
+                    "none" -> "关闭思考：回答更快，复杂内容容易讲浅。"
+                    "max" -> "最深的档位：慢，但生成的课程结构与讲解更完整。"
+                    else -> "默认档位：速度与深度的平衡。"
+                } +
+                    "\n\n注意：工作台里带工具调用的对话只发送「开启思考」，档位对它们不生效——" +
+                    "课程生成（大纲、内容）不带工具，档位是生效的。",
+            )
+        }
+
+        // Read once into a local: `message` is a property with a custom getter,
+        // which Kotlin will not smart-cast, so testing it and then reading it
+        // again in the same branch needs a `!!` that this avoids.
+        val failure = host.message
+        val status: String? = if (host.saving) "正在保存…" else failure
+        if (status != null) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = status,
+                style = MiuixTheme.textStyles.footnote2,
+                color = if (host.saving) colors.onSurfaceVariantSummary else colors.error,
+            )
+        }
+    }
+}
+
+/** A vendor level in the words this screen uses for it. */
+private fun thinkingLabel(value: String): String = when (value) {
+    "none" -> "关闭"
+    "minimal" -> "最少"
+    "low" -> "低"
+    "medium" -> "中"
+    "high" -> "高"
+    "xhigh" -> "很高"
+    "max" -> "最大"
+    "ultra" -> "极限"
+    "disabled" -> "关闭"
+    "enabled" -> "开启"
+    "auto" -> "自动"
+    else -> value
+}
+
+/** One button of the budget stepper. */
+@Composable
+private fun StepButton(text: String, onClick: () -> Unit) {
+    val colors = MiuixTheme.colorScheme
+    Box(
+        modifier = Modifier
+            .size(32.dp)
+            .background(Color(0xFFF2F2F6), CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = MiuixTheme.textStyles.footnote1,
+            color = colors.primary,
+        )
     }
 }
 

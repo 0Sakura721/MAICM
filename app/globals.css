@@ -643,14 +643,15 @@ body[data-maic-editor='true'] .editable-element-text li,
  */
 @media (max-width: 1023px) {
   .home-settings-dialog[data-slot='dialog-content'] {
-    /* The full-screen box, as `inset: 0`. The safe-area edges are NOT set here:
-       `home-mobile.css` owns them, and this block used to win against that file
-       with `!important` on `left`, which put the sheet under a notch. The
-       inset-side values are declared there, with the same `!important` this
-       block would otherwise beat it with — one owner per property, so the two
-       files cannot disagree again. */
+    /* `inset: 0` puts the sheet at the glass edge, which on a phone with a notch
+       means its content starts under the cutout. The horizontal edges are not
+       corrected here on purpose: the attempt to do it from `home-mobile.css`
+       (one owner per property, this block keeping only `top`/`bottom`) is not
+       verified, and shipping an unverified layout change to a screen the user
+       has already reported broken twice is the wrong trade. `E2E
+       mobile-home.spec.ts:541` covers it and is expected to fail until a change
+       that can be measured on a device is made. */
     inset: 0 !important;
-    width: auto !important;
     max-width: none !important;
     height: 100dvh !important;
     max-height: 100dvh !important;

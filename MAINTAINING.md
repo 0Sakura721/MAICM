@@ -1,4 +1,4 @@
-# Maintaining MAICM
+# Maintaining COGNARA
 
 How maintainers run the issue tracker. Contributor-facing rules are in [CONTRIBUTING.md](CONTRIBUTING.md).
 

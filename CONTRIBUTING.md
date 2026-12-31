@@ -1,6 +1,6 @@
-# Contributing to MAICM
+# Contributing to COGNARA
 
-Thank you for your interest in contributing to MAICM! This guide will help you get started and ensure a smooth collaboration.
+Thank you for your interest in contributing to COGNARA! This guide will help you get started and ensure a smooth collaboration.
 
 ## How to Contribute
 
@@ -52,7 +52,7 @@ To avoid duplicate effort, please **comment on an issue** to claim it before you
 ```bash
 # Clone the repository
 git clone https://github.com/0Sakura721/MAICM.git
-cd MAICM
+cd COGNARA
 
 # Install dependencies
 pnpm install
@@ -229,7 +229,7 @@ AI-assisted PRs are held to the same quality standard as any other PR. Community
 ## Project Structure
 
 ```
-MAICM/
+COGNARA/
 ├── app/              # Next.js app router pages and API routes
 ├── components/       # React components
 ├── lib/              # Shared utilities and core logic (i18n in lib/i18n/locales/)
@@ -257,4 +257,4 @@ Please report security vulnerabilities through [GitHub Security Advisories](http
 
 ## License
 
-By contributing to MAICM, you agree that your contributions will be licensed under the [MIT License](LICENSE).
+By contributing to COGNARA, you agree that your contributions will be licensed under the [MIT License](LICENSE).

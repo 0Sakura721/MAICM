@@ -180,7 +180,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void* /* reserved */) {
   gCachedVm = vm;
   JNIEnv* env = nullptr;
   if (vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) == JNI_OK && env != nullptr) {
-    jclass local = env->FindClass("ai/openmaic/mobile/MainActivity");
+    jclass local = env->FindClass("com/cognara/app/MainActivity");
     if (local != nullptr) {
       gActivityClass = static_cast<jclass>(env->NewGlobalRef(local));
       env->DeleteLocalRef(local);
@@ -190,7 +190,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void* /* reserved */) {
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_ai_openmaic_mobile_NodeRuntime_setStatusListener(
+Java_com_cognara_app_NodeRuntime_setStatusListener(
     JNIEnv* env, jclass /* clazz */, jobject listener) {
   if (gStatus.callback != nullptr) {
     env->DeleteGlobalRef(gStatus.callback);
@@ -210,7 +210,7 @@ Java_ai_openmaic_mobile_NodeRuntime_setStatusListener(
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_ai_openmaic_mobile_NodeRuntime_startNode(
+Java_com_cognara_app_NodeRuntime_startNode(
     JNIEnv* env, jclass /* clazz */, jobjectArray javaArgs, jstring javaWorkingDir) {
   redirectStdioToLogcat();
 

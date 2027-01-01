@@ -47,7 +47,10 @@ function CommandDialog({
         <DialogDescription>{description}</DialogDescription>
       </DialogHeader>
       <DialogContent
-        className={cn('rounded-xl! top-1/3 translate-y-0 overflow-hidden p-0', className)}
+        className={cn(
+          'rounded-xl! top-1/3 max-h-[calc(100dvh-2rem)] translate-y-0 overflow-hidden p-0',
+          className,
+        )}
         showCloseButton={showCloseButton}
       >
         {children}

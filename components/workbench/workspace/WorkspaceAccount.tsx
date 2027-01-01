@@ -59,6 +59,16 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 
+/**
+ * Announce an owner change. Owner-scoped caches and lists across the app
+ * (persistence learner key, course list, voices, discovery) listen for
+ * `auth-change` and drop the previous owner's state; nothing emitted it, so
+ * they kept serving the old owner after sign-in/out.
+ */
+function notifyAuthChange() {
+  window.dispatchEvent(new Event('auth-change'));
+}
+
 /** Who the block shows: the host's identity, or the local learner profile. */
 function useAccountIdentity() {
   const { t } = useI18n();
@@ -132,6 +142,22 @@ export function WorkspaceAccountBlock({
   const [aboutOpen, setAboutOpen] = useState(false);
   const signIn = extensions.identity?.signIn;
   const badge = !!extensions.accountBadge;
+  // The host completes sign-in/out asynchronously (its identity prop flips
+  // when done); announce that flip. The initial value is not a change.
+  const signedIn = extensions.identity?.signedIn;
+  const prevSignedIn = useRef(signedIn);
+  useEffect(() => {
+    if (prevSignedIn.current !== signedIn) {
+      prevSignedIn.current = signedIn;
+      notifyAuthChange();
+    }
+  }, [signedIn]);
+  const handleSignIn = signIn
+    ? () => {
+        signIn.onSelect();
+        notifyAuthChange();
+      }
+    : undefined;
 
   const menu = (trigger: ReactNode) => (
     <AccountMenu
@@ -165,7 +191,7 @@ export function WorkspaceAccountBlock({
           <button
             type="button"
             data-testid="workspace-account-sign-in"
-            onClick={signIn.onSelect}
+            onClick={handleSignIn}
             aria-label={signInLabel}
             title={signInLabel}
             className="ws-mini-btn ws-mini-accent"
@@ -181,7 +207,7 @@ export function WorkspaceAccountBlock({
             <button
               type="button"
               data-testid="workspace-account-sign-in"
-              onClick={signIn.onSelect}
+              onClick={handleSignIn}
               className="ws-account-signin"
             >
               <LogIn className="size-4" aria-hidden="true" />
@@ -257,7 +283,13 @@ function AccountMenu({
   const extensions = useWorkbenchShellExtensions();
   const account = useAccountIdentity();
   const hostItems = extensions.accountMenuItems ?? [];
-  const onSignOut = account.signedIn ? extensions.identity?.onSignOut : undefined;
+  const hostSignOut = account.signedIn ? extensions.identity?.onSignOut : undefined;
+  const onSignOut = hostSignOut
+    ? () => {
+        hostSignOut();
+        notifyAuthChange();
+      }
+    : undefined;
   const currentLocale = supportedLocales.find((l) => l.code === locale);
   const themes = [
     { value: 'light', icon: SunMedium, label: t('settings.themeOptions.light') },

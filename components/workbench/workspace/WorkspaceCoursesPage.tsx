@@ -1172,7 +1172,7 @@ function CourseCard({
   // and is not renamed, filed or deleted until the run ends.
   const open = status
     ? status.kind === 'paused'
-      ? () => window.open(courseRunHref(run!), '_blank', 'noopener')
+      ? () => window.location.assign(courseRunHref(run!))
       : undefined
     : onOpen;
 
@@ -1298,7 +1298,7 @@ function PendingRunCard({
       <button
         type="button"
         data-testid={`workspace-courses-run-${run.id}`}
-        onClick={() => window.open(courseRunHref(run), '_blank', 'noopener')}
+        onClick={() => window.location.assign(courseRunHref(run))}
         className="ws-course-card w-full text-left"
       >
         <div className="ws-course-card-thumb relative">

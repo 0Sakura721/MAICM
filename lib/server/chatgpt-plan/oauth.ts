@@ -28,7 +28,7 @@ const SCOPES = [
  * installation and returns its ID with the callback; later sign-ins use it.
  */
 export const DYNAMIC_CLIENT_ID = 'dynamic_agent_client';
-const AGENT_NAME = 'OpenMAIC';
+const AGENT_NAME = 'COGNARA';
 
 /** Refresh errors after which only a new sign-in restores the connection. */
 const TERMINAL_REFRESH_ERRORS = new Set([

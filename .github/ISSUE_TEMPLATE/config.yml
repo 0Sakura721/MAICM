@@ -5,7 +5,7 @@ contact_links:
     about: Propose a feature in Discussions (Ideas). Issues are for bugs; accepted ideas become issues.
   - name: Question
     url: https://github.com/0Sakura721/MAICM/discussions/new?category=q-a
-    about: Ask how to use or deploy MAICM in Discussions (Q&A), where answers stay searchable
+    about: Ask how to use or deploy COGNARA in Discussions (Q&A), where answers stay searchable
   - name: Report a Security Vulnerability
     url: https://github.com/0Sakura721/MAICM/security/advisories/new
     about: Privately report a security vulnerability instead of opening a public issue

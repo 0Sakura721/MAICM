@@ -1619,7 +1619,7 @@ export function ClassicHomePage({ maxDocumentBytes }: { maxDocumentBytes: number
 
       {/* Footer — flows with content, at the very end */}
       <div className="home-footer mt-auto pt-12 pb-4 text-center text-xs text-muted-foreground/40">
-        MAICM
+        COGNARA
       </div>
     </div>
   );

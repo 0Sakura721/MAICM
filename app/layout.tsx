@@ -54,9 +54,9 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: 'MAICM',
+  title: 'COGNARA',
   description:
-    'MAICM — describe what you want to learn and get an immersive, multi-agent interactive classroom.',
+    'COGNARA — describe what you want to learn and get an immersive, multi-agent interactive classroom.',
 };
 
 export default async function RootLayout({

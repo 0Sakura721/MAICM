@@ -1,6 +1,6 @@
 # Live Demo Mode
 
-The MAICM Live Demo  is the cloud edition — the version officially deployed and, so no local setup is required. Use this when the user has an access code from the deployment URL and wants to skip local setup.
+The COGNARA Live Demo  is the cloud edition — the version officially deployed and, so no local setup is required. Use this when the user has an access code from the deployment URL and wants to skip local setup.
 
 ## Access Code Setup
 

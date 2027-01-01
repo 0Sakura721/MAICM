@@ -2,11 +2,11 @@
 
 ## Goal
 
-Establish which MAICM checkout will be used for setup and runtime actions.
+Establish which COGNARA checkout will be used for setup and runtime actions.
 
 ## Procedure
 
-1. Check whether MAICM already exists locally.
+1. Check whether COGNARA already exists locally.
 2. If a checkout exists, show the path and ask whether to reuse it.
 3. If no checkout exists, propose cloning the repo and ask for confirmation.
 4. After clone, confirm dependency installation separately.
@@ -22,7 +22,7 @@ Clone:
 
 ```bash
 git clone https://github.com/0Sakura721/MAICM.git
-cd MAICM
+cd COGNARA
 ```
 
 Install dependencies:

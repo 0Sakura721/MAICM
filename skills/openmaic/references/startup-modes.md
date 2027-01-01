@@ -2,7 +2,7 @@
 
 ## Goal
 
-Help the user choose how MAICM should run before you start anything.
+Help the user choose how COGNARA should run before you start anything.
 
 ## Options
 

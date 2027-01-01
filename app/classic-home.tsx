@@ -2097,7 +2097,7 @@ function ClassroomCard({
               side="top"
               align="start"
               sideOffset={-4}
-              collisionPadding={0}
+              collisionPadding={8}
               className="text-xs"
             >
               {modeBadgeLabel}

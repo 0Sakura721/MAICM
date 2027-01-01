@@ -372,7 +372,7 @@
   translate: none;
 }
 .home-page[data-mobile='true'] {
-  width: 100vw;
+  width: 100%;
 }
 .home-library-drawer .home-course-card-mobile {
   display: grid;

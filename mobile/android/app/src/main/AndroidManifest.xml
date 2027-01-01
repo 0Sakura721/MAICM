@@ -17,6 +17,13 @@
     <!-- Android 13+ requires the user to opt in to the ongoing notification. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Classroom voice/video tools in the WebView. Requested at runtime only
+         when the loopback page asks; declared here or the grant is impossible. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
     <!-- Large model responses and long generations: the app is not useful on a
          device this small, and the renderer is WebView-based. -->
     <supports-screens

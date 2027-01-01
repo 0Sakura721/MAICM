@@ -12,6 +12,10 @@ COGNARA 的 Android 版本变更记录。
 
 ---
 
+## [v1.6.3-m8] — 2027-01-01
+
+- **全面修 bug**：安卓壳（API 24–28 启动必崩、Node 重复启动、JNI 回调竞态、麦克风/相机权限、下载与外链 scheme、备份恢复竞态与 zip 上限、更新检查版本比较、WebView 生命周期与渲染进程崩溃恢复、端口占用校验）；移动端布局（Dialog/AlertDialog 高度上限与滚动、Popover/Dropdown/Select/toast 视口上限、AgentBar 展开层被裁）；网页端（删除死掉的 storage upload 路由、同源新标签改同窗口、auth-change 事件发射、9 个语言补排队文案）；品牌残留（分享图文件名、skill 文案、slogan 全语言统一、主色紫改 COGNARA 蓝）。
+
 ## [v1.6.3-m7] — 2027-01-01
 
 - **修复设置弹窗在手机上只显示左半屏**：一条无条件 CSS 规则给弹窗加了 `translate: -50% -50%`，与全屏布局冲突，弹窗被推到屏幕外一半。改为仅桌面宽度生效，移动端全屏规则明确取消平移。

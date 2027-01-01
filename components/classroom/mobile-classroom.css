@@ -1156,7 +1156,7 @@ body:has([data-classroom-stage][data-mobile='true']) {
  * Hidden with CSS rather than unmounted: each of these also owns behaviour
  * that must stay alive — the play toggle, the caption switch, the whiteboard
  * layer, the chat portal target. The host drives the same handlers through
- * window.__maicm (see components/classroom/embed-bridge.tsx).
+ * window.__cognara (see components/classroom/embed-bridge.tsx).
  */
 html[data-embed='1'] .mobile-canvas-chrome,
 html[data-embed='1'] .mobile-canvas-menu,

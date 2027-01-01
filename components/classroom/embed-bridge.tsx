@@ -7,10 +7,10 @@
  * Two directions, both narrow:
  *
  * - **Up**: whenever the visible scene changes, the page reports
- *   `{ index, total, title, canPrev, canNext }` to `window.__maicmNative.onScene`.
+ *   `{ index, total, title, canPrev, canNext }` to `window.__cognaraNative.onScene`.
  *   The host renders its top bar's counter and its bottom bar's title from
  *   that, so the native chrome never has to parse the course document.
- * - **Down**: the page registers `window.__maicm` with `next` / `prev` / `go` /
+ * - **Down**: the page registers `window.__cognara` with `next` / `prev` / `go` /
  *   `togglePlay`. The host's buttons call those, which run the *same*
  *   `gatedSceneSwitch` / `handlePlayPause` the page's own controls use — a
  *   scene switch that skips an unsaved edit or a pending generation would be a
@@ -63,8 +63,8 @@ interface EmbedNativeHost {
 
 declare global {
   interface Window {
-    __maicm?: EmbedCommands;
-    __maicmNative?: EmbedNativeHost;
+    __cognara?: EmbedCommands;
+    __cognaraNative?: EmbedNativeHost;
   }
 }
 
@@ -89,14 +89,14 @@ export function EmbedBridge({
   );
 
   useEffect(() => {
-    window.__maicm = stable;
+    window.__cognara = stable;
     return () => {
-      if (window.__maicm === stable) delete window.__maicm;
+      if (window.__cognara === stable) delete window.__cognara;
     };
   }, [stable]);
 
   useEffect(() => {
-    const host = window.__maicmNative;
+    const host = window.__cognaraNative;
     if (!host?.onScene) return;
     try {
       host.onScene(JSON.stringify(state));

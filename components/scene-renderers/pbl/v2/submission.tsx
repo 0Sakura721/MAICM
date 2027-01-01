@@ -51,7 +51,6 @@ import {
   isPdfFile,
   isValidTextFile,
 } from '@/lib/pbl/v2/operations/runtime/file-validation';
-import { uploadBlobToStorage } from '@/lib/storage/client';
 import type {
   PBLChatMessage,
   PBLEvaluation,
@@ -133,13 +132,12 @@ export interface SubmissionEvaluationStatus {
  *  Hard cap; if you raise this, also bump the corresponding
  *  validation copy below so the user sees the right number. */
 const FILE_BYTES_CAP = 5 * 1024 * 1024;
-// When object storage is unconfigured (e.g. local dev) an image falls back to
-// an inline base64 data URL stored on the project. Cap that fallback so a big
-// image can't bloat the project JSON / IndexedDB. With storage configured the
-// image goes to OSS (a small URL) and this cap doesn't apply.
+// There is no object-storage upload endpoint in this deployment, so an image
+// is stored as an inline base64 data URL on the project. Cap that so a big
+// image can't bloat the project JSON / IndexedDB.
 const IMAGE_BASE64_CAP = 2 * 1024 * 1024;
 
-/** Read a Blob as a base64 data URL (image fallback when OSS is unconfigured). */
+/** Read a Blob as a base64 data URL. */
 function blobToDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -1000,23 +998,18 @@ function SubmissionModal({
     abortRef.current?.abort();
     const ac = new AbortController();
     abortRef.current = ac;
-    // Image / screenshot: store via OpenMAIC's existing object storage
-    // (reused, not modified); fall back to an inline base64 data URL only when
-    // storage is unconfigured (capped to avoid bloating the project). The image
-    // itself is the submission and is fed to a vision-capable evaluator.
+    // Image / screenshot: stored as an inline base64 data URL (capped to
+    // avoid bloating the project). The image itself is the submission and is
+    // fed to a vision-capable evaluator.
     if (isImageFile(file)) {
       setUploading(true);
       try {
-        let src = await uploadBlobToStorage(file, 'media', ac.signal);
-        if (ac.signal.aborted) return;
-        if (!src) {
-          if (file.size > IMAGE_BASE64_CAP) {
-            setError(t('pbl.v2.submission.imageTooLargeNoStorage'));
-            return;
-          }
-          src = await blobToDataUrl(file);
-          if (ac.signal.aborted) return;
+        if (file.size > IMAGE_BASE64_CAP) {
+          setError(t('pbl.v2.submission.imageTooLargeNoStorage'));
+          return;
         }
+        const src = await blobToDataUrl(file);
+        if (ac.signal.aborted) return;
         setFileUrl(src);
         setFilename(file.name);
         setMimeType(file.type || 'image/png');
@@ -1033,10 +1026,9 @@ function SubmissionModal({
       }
       return;
     }
-    // PDF: parse to text via OpenMAIC's existing /api/parse-pdf (reused, not
-    // modified), so the parsed text flows through the unchanged text-based
-    // evaluator. The original PDF is kept at `fileUrl` (object storage,
-    // best-effort) for download/view.
+    // PDF: parse to text via /api/parse-pdf, so the parsed text flows
+    // through the unchanged text-based evaluator. No original-file URL is
+    // kept (there is no object-storage endpoint to hold it).
     if (isPdfFile(file)) {
       setParsing(true);
       try {
@@ -1056,9 +1048,7 @@ function SubmissionModal({
         textFromFileRef.current = true;
         setFilename(file.name);
         setMimeType('application/pdf');
-        const url = await uploadBlobToStorage(file, 'media', ac.signal);
-        if (ac.signal.aborted) return;
-        setFileUrl(url ?? undefined);
+        setFileUrl(undefined);
       } catch (e) {
         if (ac.signal.aborted) return;
         setError(

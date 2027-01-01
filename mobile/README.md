@@ -1,23 +1,22 @@
-# MAICM — 装在手机上的 AI 课堂
+# COGNARA — 装在手机上的 AI 课堂
 
 一个能装在手机上的 AI 课堂 App：**服务端、数据库、渲染全在手机本地跑，不需要电脑，不需要外网数据库**。
 
 APK 由 GitHub Actions 编译，不从本机出包。版本历史见 [CHANGELOG.md](CHANGELOG.md)。
 
 
-## 原生外壳
+## WebView 为主
 
-不是把网页塞进 WebView。课程库、课程页（场景列表）、播放器控制条都是原生（Compose + Miuix，配色取网页版的 `#722ed1` / 12dp 圆角 / 1px 边框），WebView 只在播放一个场景时出现，并且被缩进到画布区域：
+没有原生首页了。启动页只在本地服务端启动期间显示进度，服务就绪后直接全屏进入网页版，课程库、课堂、设置全是网页版自己的界面：
 
 ```
-首页（原生 · 课程库）
-  └─ 课程页（原生 · 场景列表）
-       └─ 播放器（原生顶栏 + 底栏，中间画布）
+启动页（原生 · 服务端启动进度）
+  └─ WebView（全屏 · 网页版）
 ```
 
-课堂页支持 `?embed=1`：只保留画布，隐藏页面自己的顶栏、标签栏与控制条 —— 否则一屏会有两套返回和翻页。原生底栏的上一页/下一页调用的是页面里同一个 `gatedSceneSwitch`，不是第二条导航路径。
+原生层只剩三件事：拉起本地服务端（nodejs-mobile + PGlite）、前台服务保活、数据菜单（备份/恢复/应用设置，入口在常驻通知的「数据备份」按钮，或长按启动页标题）。返回键走 WebView 历史。
 
-界面切换只改可见性，WebView 从不销毁，所以课程保留 JavaScript 上下文、滚动位置和正在进行的对话。是否停在网页版会被记住（`maicm.shell` 偏好）。
+包名 `com.cognara.app`（原 MAICM 的 `ai.openmaic.mobile` 已弃用，这是一个新 App，旧数据不迁移；需要旧课程先在旧 App 导出备份再在这里恢复）。
 
 ## 下载
 
@@ -65,7 +64,7 @@ payload 里每个真实的 `package.json` 都远超这个大小，所以**所有
 |---|---|---|
 | Node.js 服务端进程 | nodejs-mobile 的 `libnode.so`，在 App 进程的后台线程里跑 Node 24 | `mobile/android/app/src/main/cpp/node_jni.cpp` |
 | PostgreSQL 服务器 | PGlite（编译成 WebAssembly 的 PostgreSQL），进程内运行 | `mobile/runtime/pg-pglite.cjs` |
-| 浏览器 | WebView 加载 `http://127.0.0.1:7010` | `mobile/android/app/src/main/java/ai/openmaic/mobile/MainActivity.java` |
+| 浏览器 | WebView 加载 `http://127.0.0.1:7010` | `mobile/android/app/src/main/java/com/cognara/app/MainActivity.java` |
 | `sharp`（libvips 绑定，没有 Android 版） | 只读文件头拿尺寸的替代实现 | `mobile/runtime/sharp-shim.cjs` |
 
 上层是**原样的课堂引擎**：`lib/`、`app/`、`packages/` 只改了一处（`next.config.ts` 把 `pg` 和 `sharp` 标为 server-external，好让手机上的实现顶替它们），课程生成、课堂播放、编辑器的行为跟网页版一致。
@@ -114,13 +113,13 @@ web 打包和 Android 编译本来是两件事，但它们之间要传一个 160
 2. 进入课程首页，和网页版一样
 3. 在设置里配置模型服务商 —— **App 本身不带任何 API key**，跟网页版一样由使用者自己填
 
-数据都在 App 私有目录里（`/data/data/ai.openmaic.mobile/files/openmaic`），卸载即清除。
+数据都在 App 私有目录里（`/data/data/com.cognara.app/files/openmaic`），卸载即清除。
 
 ### 后台运行与数据备份
 
 服务跑在 App 自己的进程里，所以切到后台时由前台服务接管：状态栏会有一条常驻通知，课程生成可以继续（含 CPU 唤醒锁，避免息屏后被冻结）。Android 13+ 首次启动会询问通知权限——**拒绝也能用**，只是看不到那条通知。
 
-备份入口在那条常驻通知的「数据备份」按钮上（首次启动时也可以长按启动页的 MAICM 标题）：
+备份入口在那条常驻通知的「数据备份」按钮上（首次启动时也可以长按启动页的 COGNARA 标题）：
 
 - **导出**：把课程和设置打成一个 zip 存到你选的位置
 - **恢复**：用备份替换当前数据；替换前会先保留旧数据，写成功才删除，所以选到坏文件不会把两边都弄丢
@@ -131,17 +130,17 @@ web 打包和 Android 编译本来是两件事，但它们之间要传一个 160
 
 手机版的主要用法之一是连同一 Wi-Fi 里的本地模型服务（LM Studio、Ollama、llama.cpp 等）。上游的 SSRF 守卫默认拒绝私网/回环地址（对云端部署是正确的），所以要先开开关：
 
-**数据菜单 → 应用设置 → 勾选「允许访问局域网模型服务」→ 保存 → 重启应用**（数据菜单在常驻通知的「数据备份」按钮，或长按启动页标题）。
+**数据菜单 → 应用设置 → 点「允许访问局域网模型服务」切到开 → 重启应用**（数据菜单在常驻通知的「数据备份」按钮，或长按启动页标题）。
 
 开关存在数据目录里，跟着备份走；修改在下次启动生效；默认关闭。开关只是设置上游守卫本来就会读的 `ALLOW_LOCAL_NETWORKS` 环境变量，守卫本身没有改动——云元数据地址等永远禁止的目标仍然禁止。
 
 排查启动问题时看 logcat：
 
 ```bash
-adb logcat -s MAICMNode MAICM
+adb logcat -s COGNARANode COGNARA
 ```
 
-Node 侧的 stdout/stderr 都被重定向到了 `MAICMNode` 这个 tag，包括 `OPENMAIC_READY http://127.0.0.1:7010` 这一行。
+Node 侧的 stdout/stderr 都被重定向到了 `COGNARANode` 这个 tag，包括 `OPENMAIC_READY http://127.0.0.1:7010` 这一行。
 
 ## 已知限制
 

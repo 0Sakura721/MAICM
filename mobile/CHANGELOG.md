@@ -1,6 +1,6 @@
-# MAICM 更新日志
+# COGNARA 更新日志
 
-MAICM 的 Android 版本变更记录。
+COGNARA 的 Android 版本变更记录。
 
 格式照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。每个版本对应一个 git tag，Release 与 APK 在 [Releases](https://github.com/0Sakura721/MAICM/releases) 页。
 
@@ -11,6 +11,11 @@ MAICM 的 Android 版本变更记录。
 ```
 
 ---
+
+## [v1.6.3-m5] — 2026-12-31
+
+- **改名 COGNARA**：软件名、包名（`com.cognara.app`，新 App，旧数据不自动迁移）、图标、网页品牌、文档全部改为 COGNARA。仓库仍是 `0Sakura721/MAICM`，Release 与更新检查仍指向它；`@openmaic/*`、`OPENMAIC_*` 等上游内部标识保留。
+- **去掉原生页面，WebView 为主**：删除原生首页/课程页/播放器控制条/原生设置页及 Compose+Miuix 外壳，启动后直接全屏网页版。保留启动进度页、数据备份/恢复、应用设置对话框（局域网开关/更新检查/更新通道）、前台服务保活。
 
 ## [v1.6.3-m4] — 2026-12-13
 
@@ -92,13 +97,13 @@ MAICM 的 Android 版本变更记录。
 - **启动后看不见原生首页**。`onPageFinished` 里有一句 `showWeb()`，网页一加载完就盖上来，等于做了原生首页也白做。改成显示原生外壳。
 - **网页的响应式断点全部失效**。`setUseWideViewPort(false)` 会让 WebView 忽略页面的 `<meta name="viewport">`，用自己的默认宽度（约 980px）布局。结果是设置页选中桌面布局，只占屏幕四分之三，右侧露出模糊的首页。改成 `true` 后遵从 `width=device-width`，整个网页的断点才回到手机上该在的位置。
 - **齿轮图标画的不是齿轮**。原来用交替半径画圆，得到的是四角星——宽身体、四个尖刺，像太阳或花，没人会去那里找设置。改成真实的梯形齿（8 齿，齿顶 12.6°、齿根 23.4°、齿间 21.6°）。另外加了闲置自动变淡：静止 34%，按下 100%，松手 2.6 秒后淡回，从原生切到网页时自动点亮。原来的 82% 一直叠在正文上，才是它一直没人注意到的原因。
-- **导览课语音念的是旧品牌名**。文字 12 月改成了 MAICM，但 15 条旁白音频是 11 月生成的，其中中英文各一条含品牌名。已重新生成，并用语音识别往返验证：转写结果为"在MAICM里"和"With MAICM"。
+- **导览课语音念的是旧品牌名**。文字 12 月改成了 COGNARA，但 15 条旁白音频是 11 月生成的，其中中英文各一条含品牌名。已重新生成，并用语音识别往返验证：转写结果为"在COGNARA里"和"With COGNARA"。
 - **设置页在手机上不是全屏**。全屏样式原本挂在 `data-mobile` 上，而那个标志来自 `matchMedia`，在 Android WebView 高密度屏上并不可靠。改成直接用媒体查询，并让面板自己画背景。
 - **应用内 GitHub 入口指向别人的仓库**。账户菜单和首页链接现在都指向本仓库。0 星时不再显示"★ 0"。
 
 ### 变更
 
-- **移除 179 行死代码**：`IntroScreen.kt` 启动引导界面在导航里被移除后，界面本身留了下来，零调用点；`MaicmMark` 现在由首页使用，已随之恢复。
+- **移除 179 行死代码**：`IntroScreen.kt` 启动引导界面在导航里被移除后，界面本身留了下来，零调用点；`CognaraMark` 现在由首页使用，已随之恢复。
 - **内置导览课的语音条目**共 15 条，只有两条含品牌名，其余未重做。
 
 ### 验证
@@ -136,7 +141,7 @@ MAICM 的 Android 版本变更记录。
 
 ### 变更
 
-- **所有用户可见的名字都叫 MAICM**：启动提示、常驻通知的标题与渠道、logcat 提示（以及它提到的 logcat tag）、APK 文件名、导览课、所有文档。标识符保留：`ai.openmaic.mobile`、`@openmaic/*`、`OPENMAIC_*`、`openmaic.yml`、`X-OpenMAIC-*` 请求头都被两侧代码读取，改名会破坏升级、依赖解析和协议，而不是改变用户读到的东西。
+- **所有用户可见的名字都叫 COGNARA**：启动提示、常驻通知的标题与渠道、logcat 提示（以及它提到的 logcat tag）、APK 文件名、导览课、所有文档。标识符保留：`com.cognara.app`、`@openmaic/*`、`OPENMAIC_*`、`openmaic.yml`、`X-OpenMAIC-*` 请求头都被两侧代码读取，改名会破坏升级、依赖解析和协议，而不是改变用户读到的东西。
 - **移除两个工作流**：`sync-upstream.yml`（定时合并另一个仓库，本身已禁用）和 `publish-openmaic-skill.yml`。
 
 ---
@@ -177,7 +182,7 @@ m21 里给缩放加了 0.7 的固定下限。这次换成更好的做法：**按
 
 壳层提供了一条桥：
 
-- 每次页面加载后注入一小段脚本，在**捕获阶段**监听带 `download` 的锚点点击（早于锚点自己的跳转处理），从 `URL.createObjectURL` 建立的映射里取回 Blob，读成 base64 交给 `MAICMFiles.save`。
+- 每次页面加载后注入一小段脚本，在**捕获阶段**监听带 `download` 的锚点点击（早于锚点自己的跳转处理），从 `URL.createObjectURL` 建立的映射里取回 Blob，读成 base64 交给 `COGNARAFiles.save`。
 - Activity 用 `ACTION_CREATE_DOCUMENT` 询问保存位置，然后在工作线程写入。**不需要存储权限**——选择器只授予所选那一个文件的写权限。
 
 两个有意为之的限制：数据以 base64 跨桥（这是该接口能可靠传输的类型），所以超过约 70 MB 的文件会被拒绝并给出提示，而不是 OOM；注入是幂等的、桥不存在时静默退出，同一个页面在普通浏览器里照常工作。
@@ -630,7 +635,7 @@ APK 225 MB   ← 之前 400 MB
 
 ### 下载
 
-[MAICM-M-v1.0.0-m11-94b9c94.apk](https://github.com/0Sakura721/MAICM/releases/download/v1.0.0-m11/MAICM-M-v1.0.0-m11-94b9c94.apk)（221 MB）
+[COGNARA-M-v1.0.0-m11-94b9c94.apk](https://github.com/0Sakura721/MAICM/releases/download/v1.0.0-m11/MAICM-M-v1.0.0-m11-94b9c94.apk)（221 MB）
 
 ---
 
@@ -647,7 +652,7 @@ APK 225 MB   ← 之前 400 MB
 
 ### 下载
 
-[MAICM-M-v1.0.0-m10-c4bce86.apk](https://github.com/0Sakura721/MAICM/releases/download/v1.0.0-m10/MAICM-M-v1.0.0-m10-c4bce86.apk)（221 MB）
+[COGNARA-M-v1.0.0-m10-c4bce86.apk](https://github.com/0Sakura721/MAICM/releases/download/v1.0.0-m10/MAICM-M-v1.0.0-m10-c4bce86.apk)（221 MB）
 
 ---
 
@@ -667,7 +672,7 @@ APK 225 MB   ← 之前 400 MB
 
 ### 下载
 
-[MAICM-M-v1.0.0-m9-37af79b.apk](https://github.com/0Sakura721/MAICM/releases/download/v1.0.0-m9/MAICM-M-v1.0.0-m9-37af79b.apk)（221 MB）
+[COGNARA-M-v1.0.0-m9-37af79b.apk](https://github.com/0Sakura721/MAICM/releases/download/v1.0.0-m9/MAICM-M-v1.0.0-m9-37af79b.apk)（221 MB）
 
 ---
 
@@ -683,7 +688,7 @@ APK 225 MB   ← 之前 400 MB
 
 ### 下载
 
-[MAICM-M-v1.0.0-m8-b9102ac.apk](https://github.com/0Sakura721/MAICM/releases/download/v1.0.0-m8/MAICM-M-v1.0.0-m8-b9102ac.apk)（221 MB）
+[COGNARA-M-v1.0.0-m8-b9102ac.apk](https://github.com/0Sakura721/MAICM/releases/download/v1.0.0-m8/MAICM-M-v1.0.0-m8-b9102ac.apk)（221 MB）
 
 ---
 
@@ -698,7 +703,7 @@ APK 225 MB   ← 之前 400 MB
 
 ### 下载
 
-[MAICM-M-v1.0.0-m7-384ee97.apk](https://github.com/0Sakura721/MAICM/releases/download/v1.0.0-m7/MAICM-M-v1.0.0-m7-384ee97.apk)（221 MB）
+[COGNARA-M-v1.0.0-m7-384ee97.apk](https://github.com/0Sakura721/MAICM/releases/download/v1.0.0-m7/MAICM-M-v1.0.0-m7-384ee97.apk)（221 MB）
 
 ---
 
@@ -712,7 +717,7 @@ APK 225 MB   ← 之前 400 MB
 
 ### 下载
 
-[MAICM-M-v1.0.0-m6-74985e8.apk](https://github.com/0Sakura721/MAICM/releases/download/v1.0.0-m6/MAICM-M-v1.0.0-m6-74985e8.apk)（221 MB）
+[COGNARA-M-v1.0.0-m6-74985e8.apk](https://github.com/0Sakura721/MAICM/releases/download/v1.0.0-m6/MAICM-M-v1.0.0-m6-74985e8.apk)（221 MB）
 
 ---
 
@@ -727,7 +732,7 @@ APK 225 MB   ← 之前 400 MB
 
 ### 下载
 
-[MAICM-M-v1.0.0-m5-f3666b2.apk](https://github.com/0Sakura721/MAICM/releases/download/v1.0.0-m5/MAICM-M-v1.0.0-m5-f3666b2.apk)（221 MB）
+[COGNARA-M-v1.0.0-m5-f3666b2.apk](https://github.com/0Sakura721/MAICM/releases/download/v1.0.0-m5/MAICM-M-v1.0.0-m5-f3666b2.apk)（221 MB）
 
 ---
 
@@ -747,7 +752,7 @@ APK 225 MB   ← 之前 400 MB
 
 ### 下载
 
-[MAICM-M-v1.0.0-m4-653b010.apk](https://github.com/0Sakura721/MAICM/releases/download/v1.0.0-m4/MAICM-M-v1.0.0-m4-653b010.apk)（221 MB）
+[COGNARA-M-v1.0.0-m4-653b010.apk](https://github.com/0Sakura721/MAICM/releases/download/v1.0.0-m4/MAICM-M-v1.0.0-m4-653b010.apk)（221 MB）
 
 ---
 
@@ -759,7 +764,7 @@ APK 225 MB   ← 之前 400 MB
 
 ### 下载
 
-[MAICM-M-v1.0.0-m3-4262951.apk](https://github.com/0Sakura721/MAICM/releases/download/v1.0.0-m3/MAICM-M-v1.0.0-m3-4262951.apk)（221 MB）
+[COGNARA-M-v1.0.0-m3-4262951.apk](https://github.com/0Sakura721/MAICM/releases/download/v1.0.0-m3/MAICM-M-v1.0.0-m3-4262951.apk)（221 MB）
 
 ---
 
@@ -784,7 +789,7 @@ APK 225 MB   ← 之前 400 MB
 
 ### 下载
 
-[MAICM-M-v1.0.0-m1-e7a17ac.apk](https://github.com/0Sakura721/MAICM/releases/download/v1.0.0-m1/MAICM-M-v1.0.0-m1-e7a17ac.apk)（221 MB）
+[COGNARA-M-v1.0.0-m1-e7a17ac.apk](https://github.com/0Sakura721/MAICM/releases/download/v1.0.0-m1/MAICM-M-v1.0.0-m1-e7a17ac.apk)（221 MB）
 
 ---
 

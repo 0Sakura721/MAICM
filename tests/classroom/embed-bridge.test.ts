@@ -45,13 +45,13 @@ describe('EmbedBridge', () => {
   afterEach(() => {
     act(() => root.unmount());
     host.remove();
-    delete window.__maicm;
-    delete window.__maicmNative;
+    delete window.__cognara;
+    delete window.__cognaraNative;
   });
 
   it('registers the commands and reports the visible scene', () => {
     const onScene = vi.fn();
-    window.__maicmNative = { onScene };
+    window.__cognaraNative = { onScene };
     const commands: EmbedCommands = {
       next: vi.fn(),
       prev: vi.fn(),
@@ -72,17 +72,17 @@ describe('EmbedBridge', () => {
       root.render(createElement(EmbedBridge, { state, commands }));
     });
 
-    expect(window.__maicm?.next).toBe(commands.next);
-    expect(window.__maicm?.prev).toBe(commands.prev);
-    expect(window.__maicm?.go).toBe(commands.go);
-    expect(window.__maicm?.togglePlay).toBe(commands.togglePlay);
+    expect(window.__cognara?.next).toBe(commands.next);
+    expect(window.__cognara?.prev).toBe(commands.prev);
+    expect(window.__cognara?.go).toBe(commands.go);
+    expect(window.__cognara?.togglePlay).toBe(commands.togglePlay);
     expect(onScene).toHaveBeenCalledTimes(1);
     expect(JSON.parse(onScene.mock.calls[0][0])).toEqual(state);
   });
 
   it('reports again when the scene changes', () => {
     const onScene = vi.fn();
-    window.__maicmNative = { onScene };
+    window.__cognaraNative = { onScene };
     const commands: EmbedCommands = {
       next: vi.fn(),
       prev: vi.fn(),
@@ -130,7 +130,7 @@ describe('EmbedBridge', () => {
     // from it could never be paused again — the exact defect this field pair
     // exists to fix.
     const onScene = vi.fn();
-    window.__maicmNative = { onScene };
+    window.__cognaraNative = { onScene };
     const commands: EmbedCommands = {
       next: vi.fn(),
       prev: vi.fn(),
@@ -186,7 +186,7 @@ describe('EmbedBridge', () => {
       root.render(createElement(EmbedBridge, { state, commands }));
     });
 
-    window.__maicm?.togglePlay();
+    window.__cognara?.togglePlay();
     expect(commands.togglePlay).toHaveBeenCalledTimes(1);
   });
 
@@ -213,7 +213,7 @@ describe('EmbedBridge', () => {
         root.render(createElement(EmbedBridge, { state, commands }));
       }),
     ).not.toThrow();
-    expect(window.__maicm?.next).toBe(commands.next);
+    expect(window.__cognara?.next).toBe(commands.next);
   });
 
   it('removes the global on unmount', () => {
@@ -236,10 +236,10 @@ describe('EmbedBridge', () => {
     act(() => {
       root.render(createElement(EmbedBridge, { state, commands }));
     });
-    expect(window.__maicm).toBeDefined();
+    expect(window.__cognara).toBeDefined();
 
     act(() => root.unmount());
-    expect(window.__maicm).toBeUndefined();
+    expect(window.__cognara).toBeUndefined();
     // afterEach unmounts again; give it a fresh root so it does not throw.
     root = createRoot(host);
   });

@@ -2892,7 +2892,7 @@
   top: calc(var(--ws-pane-head-h) + 8px);
   right: 10px;
   z-index: 30;
-  width: 300px;
+  width: min(300px, calc(100vw - 20px));
   padding: 14px 14px 12px;
   border-radius: 14px;
   border: 1px solid var(--ws-line-soft);

@@ -26,7 +26,7 @@
     "examplesLabel": "Prueba un tema",
     "examplePython": "Aprender Python desde cero",
     "exampleFourier": "Transformada de Fourier con ejemplos intuitivos",
-    "slogan": "Aprendizaje generativo en un aula interactiva multiagente",
+    "slogan": "Cognitive Orchestrated Guidance, Navigation & Adaptive Reasoning Agent",
     "greetingWithName": "Hola, {{name}}"
   },
   "toolbar": {

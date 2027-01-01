@@ -26,7 +26,7 @@
     "examplesLabel": "テーマの例",
     "examplePython": "Python を基礎から学ぶ",
     "exampleFourier": "フーリエ変換を直感的に学ぶ",
-    "slogan": "マルチエージェント対話型教室で生成的に学ぶ",
+    "slogan": "Cognitive Orchestrated Guidance, Navigation & Adaptive Reasoning Agent",
     "greetingWithName": "こんにちは、{{name}}さん"
   },
   "toolbar": {

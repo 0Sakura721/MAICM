@@ -12,6 +12,10 @@ COGNARA 的 Android 版本变更记录。
 
 ---
 
+## [v1.6.3-m6] — 2027-01-01
+
+- **网页内品牌图换成 COGNARA**：logo 横图、品牌标记、分享图、favicon/apple-icon 全部换成 COGNARA 图标与字标；slogan 改为 Cognitive Orchestrated Guidance, Navigation & Adaptive Reasoning Agent；主题色改深蓝。
+
 ## [v1.6.3-m5] — 2026-12-31
 
 - **改名 COGNARA**：软件名、包名（`com.cognara.app`，新 App，旧数据不自动迁移）、图标、网页品牌、文档全部改为 COGNARA。仓库仍是 `0Sakura721/MAICM`，Release 与更新检查仍指向它；`@openmaic/*`、`OPENMAIC_*` 等上游内部标识保留。

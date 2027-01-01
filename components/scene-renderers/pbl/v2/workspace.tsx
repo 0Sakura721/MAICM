@@ -448,7 +448,7 @@ function WorkspaceTopBar({
             // The file name keeps its upstream spelling on purpose: it is a
             // `public/` path referenced from icons and the manifest, and
             // renaming it is a separate change with its own cache-busting cost.
-            alt="MAICM"
+            alt="COGNARA"
             width={28}
             height={28}
             className="h-6 w-6"

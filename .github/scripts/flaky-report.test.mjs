@@ -18,7 +18,7 @@ import {
   windowDays,
 } from './flaky-report.mjs';
 
-const repo = { owner: '0Sakura721', repo: 'MAICM' };
+const repo = { owner: '0Sakura721', repo: 'COGNARA' };
 const NOW = Date.parse('2026-10-27T09:00:00Z');
 
 const makeRun = (id, extras = {}) => ({

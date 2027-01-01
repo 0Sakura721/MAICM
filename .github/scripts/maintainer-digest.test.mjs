@@ -18,7 +18,7 @@ import {
   upsertIssue,
 } from './maintainer-digest.mjs';
 
-const repo = { owner: '0Sakura721', repo: 'MAICM' };
+const repo = { owner: '0Sakura721', repo: 'COGNARA' };
 const repoName = '0Sakura721/MAICM';
 const NOW = Date.parse('2026-11-16T12:00:00Z');
 const DAY = 24 * 60 * 60 * 1000;

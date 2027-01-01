@@ -23,7 +23,7 @@ import {
   summaryMarkdown,
 } from './issue-reminders.mjs';
 
-const repo = { owner: '0Sakura721', repo: 'MAICM' };
+const repo = { owner: '0Sakura721', repo: 'COGNARA' };
 const repoName = '0Sakura721/MAICM';
 const NOW = Date.parse('2026-11-16T12:00:00Z');
 const DAY = 24 * 60 * 60 * 1000;
@@ -293,7 +293,7 @@ test('message bodies start with their marker and say what happens next', () => {
   const hw = helpWantedClosedBody(makeIssue(28), repo);
   assert.ok(hw.startsWith(MARKERS.helpWantedClosed));
   assert.match(hw, /no activity for 90 days/);
-  assert.match(hw, /https:\/\/github\.com\/0Sakura721\/MAICM\/discussions\/new\?category=ideas/);
+  assert.match(hw, /https:\/\/github\.com\/0Sakura721\/COGNARA\/discussions\/new\?category=ideas/);
 });
 
 test('latestMessage only trusts marker comments from the Actions bot', () => {

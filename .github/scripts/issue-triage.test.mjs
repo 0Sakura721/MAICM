@@ -16,7 +16,7 @@ import {
   validateResult,
 } from './issue-triage.mjs';
 
-const repo = { owner: '0Sakura721', repo: 'MAICM' };
+const repo = { owner: '0Sakura721', repo: 'COGNARA' };
 const files = new Set(['lib/hooks/use-discussion-tts.ts']);
 const available = [
   'bug',

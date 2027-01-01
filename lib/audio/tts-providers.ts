@@ -159,8 +159,9 @@ export interface TTSGenerationResult {
  * Thrown when a TTS provider returns a rate-limit / concurrency-quota error.
  * Allows downstream consumers to distinguish rate-limit errors from other TTS failures.
  *
- * TODO: The API route currently catches all errors uniformly as GENERATION_FAILED.
- * This class enables future retry/backoff logic without changing the throw sites.
+ * The TTS route maps this to RATE_LIMITED (429) and `runFailureCode` to a
+ * retryable failure, so callers can back off instead of treating it as a
+ * hard generation failure.
  */
 export class TTSRateLimitError extends Error {
   /** Milliseconds from a `Retry-After` header, when the provider sent one. */

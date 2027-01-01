@@ -657,7 +657,6 @@ body[data-maic-editor='true'] .editable-element-text li,
     max-height: 100dvh !important;
     margin: 0 !important;
     border-radius: 0 !important;
-    transform: none !important;
     /* Cancel the centring on the property that does the centring.
        Tailwind's `-translate-x-1/2` / `-translate-y-1/2` emit
        `translate: var(--tw-translate-x) var(--tw-translate-y)`, and
@@ -676,7 +675,8 @@ body[data-maic-editor='true'] .editable-element-text li,
        reset — which is why this block also keeps `translate` away from
        `transform` by keeping `transform: none` and stating `translate`
        separately, both with `!important`. */
-    translate: none !important;
+    translate: 0 0 !important;
+    width: 100vw !important;
     /* The sheet is the whole screen, so it paints its own surface: a
        transparent dialog over the dimmed page is what made the old panel look
        like a fragment. */

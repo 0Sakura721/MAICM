@@ -165,17 +165,17 @@ describe('standalone HTML inline formulas', () => {
 
   it('does not let marker-like text duplicate or inject formulas', () => {
     const forged = [
-      'openmaicmath&#48;x0x',
+      'opencognaraath&#48;x0x',
       'openmaic<foo></foo>math0x0x',
-      'openmaicmath0x0x',
-      '<a href="#" title="openmaicmath0x0x">link</a>',
+      'opencognaraath0x0x',
+      '<a href="#" title="opencognaraath0x0x">link</a>',
     ].join(' ');
     const { content } = sanitizeSlideRichText(slideWith(editorHtmlFor('y^2', forged)));
     for (const html of proseFields(content)) {
       const fragment = parse(html);
       expect(fragment.querySelectorAll('[data-inline-math]')).toHaveLength(1);
-      expect(fragment.querySelector('a')?.getAttribute('title')).toBe('openmaicmath0x0x');
-      expect(fragment.textContent).toContain('openmaicmath0x0x');
+      expect(fragment.querySelector('a')?.getAttribute('title')).toBe('opencognaraath0x0x');
+      expect(fragment.textContent).toContain('opencognaraath0x0x');
     }
   });
 

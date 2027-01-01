@@ -24,10 +24,13 @@
 #include <cstring>
 #include <string>
 #include <vector>
+#include <cerrno>
+#include <mutex>
+#include <atomic>
 
 #include "node.h"
 
-#define LOG_TAG "OpenMAICNode"
+#define LOG_TAG "COGNARANode"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
 
@@ -51,6 +54,12 @@ struct StatusSink {
 };
 
 StatusSink gStatus;
+/** Guards every read/write of gStatus: setStatusListener runs on the UI
+ * thread while publishStatus runs on the log-reader thread, and deleting the
+ * global ref under an in-flight call is a use-after-free. */
+std::mutex gStatusMutex;
+/** node::Start runs once per process; a second start is refused here too. */
+std::atomic<bool> gNodeStarted{false};
 
 /** Cached at load time from JNI_OnLoad, which runs on a Java thread. */
 JavaVM* gCachedVm = nullptr;
@@ -64,28 +73,29 @@ jclass gActivityClass = nullptr;
  * update must never take down the server.
  */
 void publishStatus(const std::string& message) {
+  // Hold the lock for the whole call: the callback global ref must not be
+  // deleted by setStatusListener while this thread is calling through it.
+  std::lock_guard<std::mutex> lock(gStatusMutex);
   if (gStatus.vm == nullptr || gStatus.callback == nullptr || gStatus.method == nullptr) {
     return;
   }
-
   JNIEnv* env = nullptr;
   bool detach = false;
   const jint state = gStatus.vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6);
   if (state == JNI_EDETACHED) {
     if (gStatus.vm->AttachCurrentThread(&env, nullptr) != JNI_OK) return;
     detach = true;
-  } else if (state != JNI_OK) {
+  } else if (state != JNI_OK || env == nullptr) {
     return;
   }
-
   jstring text = env->NewStringUTF(message.c_str());
   if (text != nullptr) {
     env->CallVoidMethod(gStatus.callback, gStatus.method, text);
     env->DeleteLocalRef(text);
-    // A pending exception from the Java side would abort the next JNI call.
-    if (env->ExceptionCheck()) env->ExceptionClear();
   }
-
+  // A pending exception (NewStringUTF failing, or the Java side) would abort
+  // the next JNI call; clear it either way.
+  if (env->ExceptionCheck()) env->ExceptionClear();
   if (detach) gStatus.vm->DetachCurrentThread();
 }
 
@@ -105,8 +115,15 @@ void* drainLogPipe(void* arg) {
   char buffer[4096];
   for (;;) {
     ssize_t count = read(pipe->readFd, buffer, sizeof(buffer));
+    if (count < 0 && errno == EINTR) continue;
     if (count <= 0) break;
     pipe->pending.append(buffer, static_cast<size_t>(count));
+    // A line with no newline must not grow without bound (runaway logging
+    // would OOM the process); flush the chunk as its own line.
+    if (pipe->pending.size() > 64 * 1024) {
+      __android_log_write(ANDROID_LOG_INFO, LOG_TAG, pipe->pending.c_str());
+      pipe->pending.clear();
+    }
     size_t newline;
     while ((newline = pipe->pending.find('\n')) != std::string::npos) {
       std::string line = pipe->pending.substr(0, newline);
@@ -134,18 +151,26 @@ void redirectStdioToLogcat() {
     LOGE("could not create the log pipe");
     return;
   }
-  LogPipe* logPipe = new LogPipe();
+  LogPipe* logPipe = new (std::nothrow) LogPipe();
+  if (logPipe == nullptr) {
+    LOGE("could not allocate the log pipe");
+    close(fds[0]);
+    close(fds[1]);
+    return;
+  }
   logPipe->readFd = fds[0];
   pthread_t thread;
   if (pthread_create(&thread, nullptr, drainLogPipe, logPipe) != 0) {
     LOGE("could not start the log reader");
     close(fds[0]);
     close(fds[1]);
+    delete logPipe;
     return;
   }
   pthread_detach(thread);
-  dup2(fds[1], STDOUT_FILENO);
-  dup2(fds[1], STDERR_FILENO);
+  if (dup2(fds[1], STDOUT_FILENO) < 0 || dup2(fds[1], STDERR_FILENO) < 0) {
+    LOGE("could not redirect stdio to the log pipe");
+  }
   close(fds[1]);
   // Line-buffered, so a log line reaches logcat when it is written rather than
   // when 4 KB accumulates.
@@ -181,6 +206,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void* /* reserved */) {
   JNIEnv* env = nullptr;
   if (vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) == JNI_OK && env != nullptr) {
     jclass local = env->FindClass("com/cognara/app/MainActivity");
+    if (env->ExceptionCheck()) env->ExceptionClear();
     if (local != nullptr) {
       gActivityClass = static_cast<jclass>(env->NewGlobalRef(local));
       env->DeleteLocalRef(local);
@@ -192,6 +218,8 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void* /* reserved */) {
 extern "C" JNIEXPORT void JNICALL
 Java_com_cognara_app_NodeRuntime_setStatusListener(
     JNIEnv* env, jclass /* clazz */, jobject listener) {
+  if (env == nullptr) return;
+  std::lock_guard<std::mutex> lock(gStatusMutex);
   if (gStatus.callback != nullptr) {
     env->DeleteGlobalRef(gStatus.callback);
     gStatus.callback = nullptr;
@@ -199,10 +227,14 @@ Java_com_cognara_app_NodeRuntime_setStatusListener(
   }
   gStatus.vm = gCachedVm;
   if (listener == nullptr || gActivityClass == nullptr || gStatus.vm == nullptr) return;
-
   gStatus.callback = env->NewGlobalRef(listener);
+  if (gStatus.callback == nullptr) {
+    if (env->ExceptionCheck()) env->ExceptionClear();
+    return;
+  }
   gStatus.method = env->GetMethodID(gActivityClass, "onNodeStatus", "(Ljava/lang/String;)V");
   if (gStatus.method == nullptr) {
+    if (env->ExceptionCheck()) env->ExceptionClear();
     LOGE("MainActivity.onNodeStatus(String) not found");
     env->DeleteGlobalRef(gStatus.callback);
     gStatus.callback = nullptr;
@@ -210,37 +242,61 @@ Java_com_cognara_app_NodeRuntime_setStatusListener(
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_com_cognara_app_NodeRuntime_startNode(
+Java_com_cognara_app_NodeRuntime_nativeStartNode(
     JNIEnv* env, jclass /* clazz */, jobjectArray javaArgs, jstring javaWorkingDir) {
+  if (env == nullptr || javaArgs == nullptr) return -1;
+  // Once per process, even if a caller bypasses the Java-side guard.
+  if (gNodeStarted.exchange(true)) {
+    LOGI("Node.js runtime already started; refusing a second start");
+    return 0;
+  }
   redirectStdioToLogcat();
-
   const jsize count = env->GetArrayLength(javaArgs);
-  // argv is one longer than the Java array: argv[0] is the program name, which
-  // Node expects to be "node".
-  NodeArgs* args = new NodeArgs();
+  if (count < 0) { gNodeStarted.store(false); return -1; }
+  NodeArgs* args = new (std::nothrow) NodeArgs();
+  if (args == nullptr) { gNodeStarted.store(false); return -1; }
   args->argc = count + 1;
   args->argv = static_cast<char**>(calloc(static_cast<size_t>(args->argc) + 1, sizeof(char*)));
+  if (args->argv == nullptr) { delete args; gNodeStarted.store(false); return -1; }
   args->argv[0] = strdup("node");
+  if (args->argv[0] == nullptr) { gNodeStarted.store(false); return -1; }
   for (jsize index = 0; index < count; index++) {
     auto element = static_cast<jstring>(env->GetObjectArrayElement(javaArgs, index));
+    if (element == nullptr) {
+      if (env->ExceptionCheck()) env->ExceptionClear();
+      args->argv[index + 1] = strdup("");
+      if (args->argv[index + 1] == nullptr) { gNodeStarted.store(false); return -1; }
+      continue;
+    }
     const char* utf = env->GetStringUTFChars(element, nullptr);
+    if (utf == nullptr) {
+      if (env->ExceptionCheck()) env->ExceptionClear();
+      env->DeleteLocalRef(element);
+      gNodeStarted.store(false); return -1;
+    }
     args->argv[index + 1] = strdup(utf);
     env->ReleaseStringUTFChars(element, utf);
     env->DeleteLocalRef(element);
+    if (args->argv[index + 1] == nullptr) { gNodeStarted.store(false); return -1; }
   }
-
   if (javaWorkingDir != nullptr) {
     const char* dir = env->GetStringUTFChars(javaWorkingDir, nullptr);
-    if (chdir(dir) != 0) LOGE("could not chdir to %s", dir);
+    if (dir == nullptr) {
+      if (env->ExceptionCheck()) env->ExceptionClear();
+      gNodeStarted.store(false); return -1;
+    }
+    // Wrong directory = relative module paths resolve elsewhere; abort
+    // instead of booting a server that cannot find its own files.
+    int chdirResult = chdir(dir);
+    if (chdirResult != 0) LOGE("could not chdir to %s", dir);
     env->ReleaseStringUTFChars(javaWorkingDir, dir);
+    if (chdirResult != 0) { gNodeStarted.store(false); return -1; }
   }
-
-  // Detached on purpose: the runtime owns the process from here, and the Java
-  // caller must not block on it.
   pthread_t thread;
   if (pthread_create(&thread, nullptr, startNodeThread, args) != 0) {
     LOGE("could not start the Node.js thread");
-    return -1;
+    gNodeStarted.store(false); return -1;
   }
+  pthread_detach(thread);
   return 0;
 }

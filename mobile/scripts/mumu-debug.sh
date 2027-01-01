@@ -30,7 +30,7 @@ if [ -z "$APK" ] || [ ! -f "$APK" ]; then
 fi
 APK="$(cd "$(dirname "$APK")" && pwd)/$(basename "$APK")"
 
-PKG=ai.openmaic.mobile
+PKG=com.cognara.app
 ACTIVITY="$PKG/.MainActivity"
 
 # MuMu ships its own adb; prefer it so the version matches the emulator.

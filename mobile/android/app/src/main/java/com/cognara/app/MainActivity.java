@@ -21,6 +21,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.RenderProcessGoneDetail;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -78,6 +79,23 @@ public class MainActivity extends android.app.Activity {
 
     private final AtomicBoolean bootStarted = new AtomicBoolean(false);
 
+    /** Splash elapsed timer; cancelled in onDestroy so it cannot leak. */
+    private final android.os.Handler splashHandler =
+            new android.os.Handler(android.os.Looper.getMainLooper());
+    private Runnable splashTick;
+
+    /** Pending WebView media permission awaiting the runtime-permission answer. */
+    private PermissionRequest pendingMediaRequest;
+    private static final int MEDIA_PERMISSION_REQUEST = 4006;
+
+    /** True once a page has painted; distinguishes renderer-gone recovery. */
+    private volatile boolean pageLoaded = false;
+
+    /** Async UI work must not touch a finishing/destroyed activity. */
+    private boolean alive() {
+        return !isFinishing() && !isDestroyed();
+    }
+
     /** Set once the port answered; onResume uses it to detect a killed process. */
     private volatile boolean serverWasReady = false;
 
@@ -89,6 +107,10 @@ public class MainActivity extends android.app.Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // A restore keeps the old data as `.previous` until the restored
+        // data has booted once; this fresh process is that boot, so the
+        // rollback copy can go now (never while the old process lived).
+        new Thread(() -> DataBackup.cleanupPrevious(this), "cognara-cleanup").start();
         setContentView(buildLayout());
         configureWebView();
         requestNotificationPermission();        // The Node runtime reports each phase on stdout; the JNI log pipe calls
@@ -115,9 +137,21 @@ public class MainActivity extends android.app.Activity {
         // has 500 ms of connection timeout and a blocking call there would show
         // up as a slow first frame.
         new Thread(() -> {
-            boolean runtimeAlreadyUp = portAcceptsConnections();
+            // TCP alone is not proof: another app could hold the port.
+            // Only adopt after an HTTP answer that identifies as ours.
+            Probe probe = probeServer();
+            // If this process already started Node, the listener is ours
+            // even while it still answers 5xx without brand markers.
+            boolean runtimeAlreadyUp = probe == Probe.OURS || NodeRuntime.hasStarted();
+            boolean portTaken = probe == Probe.FOREIGN && !NodeRuntime.hasStarted();
             runOnUiThread(() -> {
-                if (runtimeAlreadyUp) {
+                if (!alive()) return;
+                if (portTaken) {
+                    bootStarted.set(true);
+                    showFailure(new IllegalStateException(
+                            "端口 " + SERVER_PORT + " 已被其他应用占用，COGNARA 服务无法启动。"
+                                    + "\n请关闭占用该端口的应用后重试。"));
+                } else if (runtimeAlreadyUp) {
                     bootStarted.set(true);
                     adoptRunningServer();
                 } else if (bootStarted.compareAndSet(false, true)) {
@@ -145,7 +179,7 @@ public class MainActivity extends android.app.Activity {
     public void onNodeStatus(String text) {
         if (text == null || text.isEmpty()) return;
         runOnUiThread(() -> {
-            if (serverWasReady) return;
+            if (!alive() || serverWasReady) return;
             setStatus(text);
         });
     }
@@ -172,6 +206,12 @@ public class MainActivity extends android.app.Activity {
         if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
             return;
         }
+        // Ask once ever: re-asking on every launch after a refusal trains
+        // the user to dismiss dialogs, and Android stops showing it anyway.
+        android.content.SharedPreferences prefs =
+                getSharedPreferences("cognara-shell", MODE_PRIVATE);
+        if (prefs.getBoolean("notificationPermissionAsked", false)) return;
+        prefs.edit().putBoolean("notificationPermissionAsked", true).apply();
         requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, NOTIFICATION_PERMISSION_REQUEST);
     }
 
@@ -367,7 +407,9 @@ public class MainActivity extends android.app.Activity {
         // produces double-inverted text and unreadable colour pairs.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             settings.setAlgorithmicDarkeningAllowed(false);
-        } else {
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            // setForceDark is API 29+; minSdk is 24 and calling it on
+            // Android 7-9 crashes configureWebView outright.
             settings.setForceDark(WebSettings.FORCE_DARK_OFF);
         }
 
@@ -390,6 +432,22 @@ public class MainActivity extends android.app.Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
+                String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(java.util.Locale.US);
+                // tel:/mailto:/sms:/intent: etc. are not pages: hand them to
+                // the system instead of letting WebView fail on them.
+                if (!scheme.equals("http") && !scheme.equals("https")
+                        && !scheme.equals("about") && !scheme.equals("data")
+                        && !scheme.equals("blob")) {
+                    try {
+                        Intent intent = scheme.equals("intent")
+                                ? Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME)
+                                : new Intent(Intent.ACTION_VIEW, uri);
+                        startActivity(intent);
+                    } catch (Exception error) {
+                        Log.w(TAG, "no handler for " + uri, error);
+                    }
+                    return true;
+                }
                 String host = uri.getHost();
                 // Anything off loopback is a real external link: hand it to the
                 // system browser rather than navigating the app away.
@@ -406,12 +464,25 @@ public class MainActivity extends android.app.Activity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                pageLoaded = true;
                 // The splash owns the screen only until the first page paints;
                 // after that the WebView is the whole app.
                 if (splash != null && splash.getVisibility() == View.VISIBLE) {
                     splash.setVisibility(View.GONE);
                 }
                 injectFileSaveBridge(view);
+            }
+
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                // Returning false kills the whole app process (and the
+                // server with it). Rebuild the WebView instead; the server
+                // is still up, so reloading restores the session.
+                Log.w(TAG, "WebView render process gone, didCrash="
+                        + (detail != null && detail.didCrash()));
+                if (!alive()) return true;
+                rebuildWebView();
+                return true;
             }
         });
 
@@ -426,9 +497,12 @@ public class MainActivity extends android.app.Activity {
 
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
-                // The classroom's media tools ask for the microphone and
-                // camera; WebView requires an explicit grant.
-                request.grant(request.getResources());
+                handleMediaPermissionRequest(request);
+            }
+
+            @Override
+            public void onPermissionRequestCanceled(PermissionRequest request) {
+                if (pendingMediaRequest == request) pendingMediaRequest = null;
             }
 
             @Override
@@ -449,6 +523,165 @@ public class MainActivity extends android.app.Activity {
                 }
             }
         });
+
+        // Downloads the bridge script cannot see (plain http/data links with
+        // a download attribute): fetch the bytes and route them through the
+        // same save picker instead of dropping them silently.
+        webView.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) ->
+                handleDownload(url, contentDisposition, mimeType));
+    }
+
+    /**
+     * Grant microphone/camera only to our own loopback page, and only after
+     * the matching Android runtime permission is held. Everything else
+     * (other origins, MIDI, protected media, ...) is denied: the previous
+     * blanket grant gave any page the page navigated to full device access.
+     */
+    private void handleMediaPermissionRequest(PermissionRequest request) {
+        Uri origin = request.getOrigin();
+        String host = origin == null ? null : origin.getHost();
+        boolean loopback = "127.0.0.1".equals(host) || "localhost".equals(host);
+        java.util.List<String> wanted = new java.util.ArrayList<>();
+        java.util.List<String> androidPermissions = new java.util.ArrayList<>();
+        for (String resource : request.getResources()) {
+            if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)) {
+                wanted.add(resource);
+                androidPermissions.add(Manifest.permission.RECORD_AUDIO);
+            } else if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)) {
+                wanted.add(resource);
+                androidPermissions.add(Manifest.permission.CAMERA);
+            }
+        }
+        if (!loopback || wanted.isEmpty()) {
+            request.deny();
+            return;
+        }
+        java.util.List<String> missing = new java.util.ArrayList<>();
+        for (String permission : androidPermissions) {
+            if (checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
+                missing.add(permission);
+            }
+        }
+        if (missing.isEmpty()) {
+            request.grant(wanted.toArray(new String[0]));
+            return;
+        }
+        if (pendingMediaRequest != null) pendingMediaRequest.deny();
+        pendingMediaRequest = request;
+        requestPermissions(missing.toArray(new String[0]), MEDIA_PERMISSION_REQUEST);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != MEDIA_PERMISSION_REQUEST || pendingMediaRequest == null) return;
+        PermissionRequest request = pendingMediaRequest;
+        pendingMediaRequest = null;
+        // Re-check rather than trusting the arrays: a partial grant should
+        // still give the page the half the user allowed.
+        java.util.List<String> granted = new java.util.ArrayList<>();
+        for (String resource : request.getResources()) {
+            if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)
+                    && checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                            == PackageManager.PERMISSION_GRANTED) {
+                granted.add(resource);
+            } else if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)
+                    && checkSelfPermission(Manifest.permission.CAMERA)
+                            == PackageManager.PERMISSION_GRANTED) {
+                granted.add(resource);
+            }
+        }
+        if (granted.isEmpty()) request.deny();
+        else request.grant(granted.toArray(new String[0]));
+    }
+
+    /** Fetch a download's bytes and hand them to the save picker. */
+    private void handleDownload(String url, String contentDisposition, String mimeType) {
+        if (url == null) return;
+        String name = "download";
+        if (contentDisposition != null) {
+            java.util.regex.Matcher matcher = java.util.regex.Pattern
+                    .compile("filename\\*?=(?:UTF-8'')?\\\"?([^\\\";]+)")
+                    .matcher(contentDisposition);
+            if (matcher.find()) name = matcher.group(1).trim();
+        } else {
+            String segment = Uri.parse(url).getLastPathSegment();
+            if (segment != null && !segment.isEmpty()) name = segment;
+        }
+        final String fileName = name.replace('/', '_').replace('\\', '_');
+        final String mime = (mimeType == null || mimeType.isEmpty())
+                ? "application/octet-stream" : mimeType;
+        new Thread(() -> {
+            try {
+                byte[] bytes;
+                if (url.startsWith("data:")) {
+                    int comma = url.indexOf(',');
+                    if (comma < 0) throw new Exception("无效的下载链接");
+                    String meta = url.substring(0, comma);
+                    String payload = url.substring(comma + 1);
+                    bytes = meta.contains(";base64")
+                            ? android.util.Base64.decode(payload, android.util.Base64.DEFAULT)
+                            : java.net.URLDecoder.decode(payload, "UTF-8")
+                                    .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                } else if (url.startsWith("http://") || url.startsWith("https://")) {
+                    java.net.HttpURLConnection connection =
+                            (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                    connection.setConnectTimeout(10_000);
+                    connection.setReadTimeout(30_000);
+                    // Same-origin downloads carry the session cookie.
+                    String cookie = CookieManager.getInstance().getCookie(url);
+                    if (cookie != null) connection.setRequestProperty("Cookie", cookie);
+                    try (java.io.InputStream input = connection.getInputStream();
+                         java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
+                        byte[] buffer = new byte[64 * 1024];
+                        int read;
+                        while ((read = input.read(buffer)) > 0) {
+                            if (out.size() + read > 96 * 1024 * 1024) {
+                                throw new Exception("文件太大，无法直接保存");
+                            }
+                            out.write(buffer, 0, read);
+                        }
+                        bytes = out.toByteArray();
+                    } finally {
+                        connection.disconnect();
+                    }
+                } else {
+                    toast("不支持的下载链接");
+                    return;
+                }
+                if (!FileBridge.offerDownload(bytes, fileName, mime)) {
+                    toast("上一个文件还在等待保存位置，请先完成或取消它");
+                    return;
+                }
+                runOnUiThread(() -> { if (alive()) startSavePicker(); });
+            } catch (Exception error) {
+                Log.w(TAG, "download failed", error);
+                toast("下载失败：" + error.getMessage());
+            }
+        }, "cognara-download").start();
+    }
+
+    /** Replace a dead WebView with a fresh one and reload the app. */
+    private void rebuildWebView() {
+        WebView old = webView;
+        if (old != null) {
+            if (old.getParent() instanceof ViewGroup) {
+                ((ViewGroup) old.getParent()).removeView(old);
+            }
+            old.stopLoading();
+            old.setWebViewClient(null);
+            old.setWebChromeClient(null);
+            old.removeJavascriptInterface("OpenMAICFiles");
+            old.destroy();
+        }
+        webView = new WebView(this);
+        webView.setBackgroundColor(Color.rgb(248, 249, 252));
+        root.addView(webView, 0, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        configureWebView();
+        pageLoaded = false;
+        if (splash != null) splash.setVisibility(View.VISIBLE);
+        webView.loadUrl(START_URL);
     }
 
     // ------------------------------------------------------------- lifecycle
@@ -481,18 +714,19 @@ public class MainActivity extends android.app.Activity {
      */
     private void startElapsedTimer() {
         splashStartedAt = System.currentTimeMillis();
-        final android.os.Handler handler = new android.os.Handler(getMainLooper());
-        final Runnable tick = new Runnable() {
+        if (splashTick != null) splashHandler.removeCallbacks(splashTick);
+        splashTick = new Runnable() {
             @Override
             public void run() {
-                if (serverWasReady || splash == null || splash.getVisibility() != View.VISIBLE) {
+                if (!alive() || serverWasReady || splash == null
+                        || splash.getVisibility() != View.VISIBLE) {
                     return; // Done: stop ticking, leave the last text alone.
                 }
                 renderSplashStatus();
-                handler.postDelayed(this, 1000);
+                splashHandler.postDelayed(this, 1000);
             }
         };
-        handler.postDelayed(tick, 1000);
+        splashHandler.postDelayed(splashTick, 1000);
     }
 
     /**
@@ -509,10 +743,13 @@ public class MainActivity extends android.app.Activity {
         // The progress text comes from the server itself (OPENMAIC_STATUS lines
         // via onNodeStatus); this loop only watches for the port and hands over.
         while (System.currentTimeMillis() < deadline) {
-            if (portAcceptsConnections()) {
+            // HTTP, not just TCP: a listening socket that never answers
+            // HTTP (or answers 5xx while still booting) is not ready, and
+            // loading into it strands the user on an error page.
+            if (httpHealthy()) {
                 serverWasReady = true;
                 runOnUiThread(() -> {
-                    webView.loadUrl(START_URL);
+                    if (alive() && webView != null) webView.loadUrl(START_URL);
                 });
                 maybeCheckForUpdatesOnLaunch();
                 return;
@@ -633,12 +870,64 @@ public class MainActivity extends android.app.Activity {
                     + "  }, true);\n"
                     + "})();";
 
-    private boolean portAcceptsConnections() {
-        try (java.net.Socket socket = new java.net.Socket()) {
-            socket.connect(new java.net.InetSocketAddress("127.0.0.1", SERVER_PORT), 500);
-            return true;
+    private enum Probe { NONE, OURS, FOREIGN }
+
+    /**
+     * Identify whatever listens on the server port. TCP connect alone
+     * cannot tell our server from another app that grabbed 7010 first;
+     * adopting a foreign listener would load its page with our file bridge
+     * injected. An HTTP answer carrying our brand markers is proof.
+     */
+    private Probe probeServer() {
+        java.net.HttpURLConnection connection = null;
+        try {
+            connection = (java.net.HttpURLConnection)
+                    new java.net.URL(START_URL).openConnection();
+            connection.setConnectTimeout(600);
+            connection.setReadTimeout(1500);
+            connection.setInstanceFollowRedirects(false);
+            int status = connection.getResponseCode();
+            java.io.InputStream input = status >= 400
+                    ? connection.getErrorStream() : connection.getInputStream();
+            String body = "";
+            if (input != null) {
+                try (java.io.InputStream stream = input;
+                     java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
+                    byte[] buffer = new byte[8192];
+                    int read;
+                    while ((read = stream.read(buffer)) > 0 && out.size() < 256 * 1024) {
+                        out.write(buffer, 0, read);
+                    }
+                    body = new String(out.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+                }
+            }
+            if (body.contains("COGNARA") || body.contains("OpenMAIC")
+                    || body.contains("openmaic") || body.contains("__next")) {
+                return Probe.OURS;
+            }
+            return Probe.FOREIGN;
+        } catch (Exception notYet) {
+            return Probe.NONE;
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
+    /** Ready = an HTTP response that is not a 5xx boot error. */
+    private boolean httpHealthy() {
+        java.net.HttpURLConnection connection = null;
+        try {
+            connection = (java.net.HttpURLConnection)
+                    new java.net.URL(START_URL).openConnection();
+            connection.setConnectTimeout(600);
+            connection.setReadTimeout(2000);
+            connection.setInstanceFollowRedirects(false);
+            int status = connection.getResponseCode();
+            return status > 0 && status < 500;
         } catch (Exception notYet) {
             return false;
+        } finally {
+            if (connection != null) connection.disconnect();
         }
     }
 
@@ -683,16 +972,21 @@ public class MainActivity extends android.app.Activity {
     private void adoptRunningServer() {
         Log.i(TAG, "attaching to the server already listening on " + SERVER_PORT);
         ServerKeepAliveService.start(this);
-        serverWasReady = true;
-        runOnUiThread(() -> {
-            if (webView != null) {
-                webView.loadUrl(START_URL);
+        startElapsedTimer();
+        // It may still be booting (5xx); wait for HTTP health like a cold
+        // start instead of loading an error page.
+        new Thread(() -> {
+            try {
+                waitForServerThenLoad();
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
             }
-        });
+        }, "cognara-adopt").start();
     }
 
     private void showFailure(Throwable error) {
         runOnUiThread(() -> {
+            if (!alive()) return;
             // Freezes both the phase callback and the elapsed timer: whatever
             // failed has to stay on screen until the user acts on it.
             serverWasReady = true;
@@ -717,6 +1011,7 @@ public class MainActivity extends android.app.Activity {
      * the first launch.
      */
     private void showDataMenu() {
+        if (!alive()) return;
         new android.app.AlertDialog.Builder(this)
                 .setTitle("数据")
                 .setItems(new String[] {"导出数据…", "恢复数据…", "应用设置…"}, (dialog, which) -> {
@@ -743,6 +1038,7 @@ public class MainActivity extends android.app.Activity {
      * row flips it and reopens the dialog so the new state is visible.
      */
     private void showSettingsDialog() {
+        if (!alive()) return;
         boolean allowLocal = DeviceSettings.readAllowLocalNetworks(this);
         boolean autoCheck = DeviceSettings.readAutoCheckUpdates(this);
         boolean preview = DeviceSettings.CHANNEL_PREVIEW.equals(
@@ -799,6 +1095,7 @@ public class MainActivity extends android.app.Activity {
                             UpdateChecker.Result result = UpdateChecker.check(this, channel);
                             runOnUiThread(
                                     () -> {
+                                        if (!alive()) return;
                                         if (result.error != null) {
                                             if (manual) {
                                                 new android.app.AlertDialog.Builder(this)
@@ -915,7 +1212,7 @@ public class MainActivity extends android.app.Activity {
     private void startRestore() {
         new android.app.AlertDialog.Builder(this)
                 .setTitle("恢复数据")
-                .setMessage("这会用备份文件替换当前的课程与设置。\n当前数据会在替换前保留一份，成功后才删除。")
+                .setMessage("这会用备份文件替换当前的课程与设置。\n当前数据会保留一份，下次启动确认无误后才删除。恢复完成后必须重启 COGNARA 才能生效。")
                 .setNegativeButton("取消", null)
                 .setPositiveButton("选择文件", (dialog, which) -> {
                     Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT)
@@ -937,16 +1234,20 @@ public class MainActivity extends android.app.Activity {
         new Thread(() -> {
             try {
                 String summary = task.call();
-                runOnUiThread(() -> toast("完成：" + summary));
+                runOnUiThread(() -> { if (alive()) toast("完成：" + summary); });
             } catch (Exception error) {
                 Log.e(TAG, "data task failed", error);
-                runOnUiThread(() -> toast("失败：" + error.getMessage()));
+                runOnUiThread(() -> { if (alive()) toast("失败：" + error.getMessage()); });
             }
         }, "openmaic-data").start();
     }
 
     private void toast(String message) {
-        runOnUiThread(() -> android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show());
+        runOnUiThread(() -> {
+            if (alive()) {
+                android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show();
+            }
+        });
     }
 
     @Override
@@ -1008,17 +1309,43 @@ public class MainActivity extends android.app.Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        // The runtime lives in this process, so a process kill takes the server
-        // with it and the WebView is left holding a page whose backend is gone.
-        // Rather than let the user click into dead buttons, re-check the port
-        // and say so. A restart is not attempted: node::Start can only run once
-        // per process, so reviving it would need a fresh process.
+        if (webView != null) webView.onResume();
+        // The runtime lives in this process, so a process kill takes the
+        // server with it and the WebView is left holding a page whose
+        // backend is gone. Re-check over HTTP with a few retries: a single
+        // probe can fail transiently while the server is busy, and crying
+        // wolf over a live server is its own bug. A restart is not
+        // attempted: node::Start can only run once per process.
         if (serverWasReady && webView != null) {
             new Thread(() -> {
-                if (portAcceptsConnections()) return;
-                runOnUiThread(this::showServerGone);
-            }, "openmaic-health").start();
+                for (int attempt = 0; attempt < 4; attempt++) {
+                    if (httpHealthy()) {
+                        runOnUiThread(() -> {
+                            if (!alive()) return;
+                            // Recovered (or never died): a stale "server
+                            // gone" splash must not cover a working page.
+                            if (pageLoaded && splash != null
+                                    && splash.getVisibility() == View.VISIBLE) {
+                                splash.setVisibility(View.GONE);
+                            }
+                        });
+                        return;
+                    }
+                    try {
+                        Thread.sleep(700);
+                    } catch (InterruptedException interrupted) {
+                        return;
+                    }
+                }
+                runOnUiThread(() -> { if (alive()) showServerGone(); });
+            }, "cognara-health").start();
         }
+    }
+
+    @Override
+    protected void onPause() {
+        if (webView != null) webView.onPause();
+        super.onPause();
     }
 
     private void showServerGone() {
@@ -1032,17 +1359,38 @@ public class MainActivity extends android.app.Activity {
 
     @Override
     protected void onDestroy() {
-        // The native side holds a global reference to this activity; dropping it
-        // here is what lets a destroyed activity be collected, and stops
-        // callbacks into an object whose views are gone.
+        if (splashTick != null) {
+            splashHandler.removeCallbacks(splashTick);
+            splashTick = null;
+        }
+        // A pending file-chooser callback must be answered with null or the
+        // page waits forever for a file that will never arrive.
+        if (fileChooserCallback != null) {
+            fileChooserCallback.onReceiveValue(null);
+            fileChooserCallback = null;
+        }
+        if (pendingMediaRequest != null) {
+            pendingMediaRequest.deny();
+            pendingMediaRequest = null;
+        }
+        // The native side holds a global reference to this activity; dropping
+        // it here lets a destroyed activity be collected and stops callbacks
+        // into an object whose views are gone.
         NodeRuntime.setStatusListener(null);
         if (webView != null) {
+            if (webView.getParent() instanceof ViewGroup) {
+                ((ViewGroup) webView.getParent()).removeView(webView);
+            }
+            webView.stopLoading();
+            webView.setWebViewClient(null);
+            webView.setWebChromeClient(null);
+            webView.removeJavascriptInterface("OpenMAICFiles");
             webView.destroy();
             webView = null;
         }
-        // Only stop the service when the activity is finishing: a rotation or a
-        // configuration change also destroys it, and tearing the service down
-        // then would leave the runtime unprotected for the recreated activity.
+        // Only stop the service when finishing: rotation/config change also
+        // destroys the activity, and tearing the service down then would
+        // leave the runtime unprotected for the recreated activity.
         if (isFinishing()) {
             ServerKeepAliveService.stop(this);
         }

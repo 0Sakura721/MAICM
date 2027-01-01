@@ -122,10 +122,10 @@ final class UpdateChecker {
      */
     private static Result pick(String installed, String channel, JSONArray releases) throws Exception {
         boolean allowPrerelease = DeviceSettings.CHANNEL_PREVIEW.equals(channel);
-        int installedRank = versionRank(installed);
+        long installedRank = versionRank(installed);
 
         String bestTag = null;
-        int bestRank = installedRank;
+        long bestRank = installedRank;
         String bestNotes = null;
         String bestApk = null;
 
@@ -136,7 +136,7 @@ final class UpdateChecker {
             if (prerelease && !allowPrerelease) continue;
 
             String tag = release.optString("tag_name", "");
-            int rank = versionRank(tag);
+            long rank = versionRank(tag);
             if (rank <= 0 || rank <= bestRank) continue;
 
             String apk = apkUrl(release, installed);
@@ -153,38 +153,33 @@ final class UpdateChecker {
     }
 
     /**
-     * A comparable rank for a tag like `v1.0.0-m11`: `major * 1_000_000 + m`.
+     * A comparable rank for a tag like `v1.6.3-m11`:
+     * major/minor/patch/milestone packed into one long, so `v1.7.0-m1`
+     * outranks `v1.6.3-m99` and `v1.6.4` outranks `v1.6.3-m99`.
      *
-     * Comparing the milestone alone would call `v2.0.0-m3` older than
-     * `v1.0.0-m11`, which would hide a whole new major line. Folding the major
-     * in keeps the comparison monotonic across versions while still ordering
-     * milestones within one.
+     * A tag without a milestone (`v1.6.3`) ranks above every milestone of
+     * the same version: a finished release supersedes its previews.
      *
-     * A tag without a milestone (`v1.0.0`) ranks as `major * 1_000_000`, i.e.
-     * below `v1.0.0-m1`. That is intentional: while this port is in milestone
-     * builds, a bare tag is not a newer thing to install. When a real 1.0.0
-     * ships this should become the top of its major line.
-     *
-     * Anything without a leading number ranks 0. A build from a branch has a
-     * versionName of `main` or similar, and ranking that 0 means every release
-     * looks newer than it — which is correct for a local build that cannot know
-     * where it sits, and only affects builds that never reach Releases.
+     * Anything without a leading number ranks 0, so a branch build
+     * (versionName `main`) sees every release as newer.
      */
-    private static int versionRank(String tag) {
+    private static long versionRank(String tag) {
         if (tag == null || tag.isEmpty()) return 0;
         String body = tag.startsWith("v") ? tag.substring(1) : tag;
-
-        int major = 0;
-        int firstDot = body.indexOf('.');
-        String majorPart = firstDot < 0 ? body : body.substring(0, firstDot);
-        try {
-            major = Integer.parseInt(majorPart);
-        } catch (NumberFormatException notNumeric) {
-            return 0;
+        int dash = body.indexOf('-');
+        String core = dash < 0 ? body : body.substring(0, dash);
+        String[] parts = core.split("\\.");
+        long[] numbers = new long[3];
+        for (int i = 0; i < parts.length && i < 3; i++) {
+            try {
+                numbers[i] = Long.parseLong(parts[i]);
+            } catch (NumberFormatException notNumeric) {
+                return 0;
+            }
+            if (numbers[i] < 0 || numbers[i] > 999) return 0;
         }
-        if (major < 0) return 0;
-
-        int milestone = 0;
+        if (parts.length == 0 || parts[0].isEmpty()) return 0;
+        long milestone = 999_999; // No -m suffix: finished release.
         int marker = body.lastIndexOf("-m");
         if (marker >= 0) {
             StringBuilder digits = new StringBuilder();
@@ -195,13 +190,13 @@ final class UpdateChecker {
             }
             if (digits.length() > 0) {
                 try {
-                    milestone = Integer.parseInt(digits.toString());
+                    milestone = Math.min(Long.parseLong(digits.toString()), 999_998);
                 } catch (NumberFormatException tooBig) {
                     milestone = 0;
                 }
             }
         }
-        return major * 1_000_000 + Math.min(milestone, 999_999);
+        return ((numbers[0] * 1000 + numbers[1]) * 1000 + numbers[2]) * 1_000_000 + milestone;
     }
 
     /** The first `.apk` asset, preferring one built for this device's ABI. */
@@ -223,11 +218,17 @@ final class UpdateChecker {
         return fallback;
     }
 
+    /** Releases JSON is small; anything huge is not GitHub answering. */
+    private static final int MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
+
     private static String readAll(InputStream input) throws Exception {
         try (InputStream stream = input; ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             byte[] buffer = new byte[8192];
             int read;
             while ((read = stream.read(buffer)) > 0) {
+                if (out.size() + read > MAX_RESPONSE_BYTES) {
+                    throw new Exception("更新信息过大，已中止");
+                }
                 out.write(buffer, 0, read);
             }
             return new String(out.toByteArray(), StandardCharsets.UTF_8);

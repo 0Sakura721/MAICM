@@ -82,7 +82,7 @@ public class ServerKeepAliveService extends Service {
 
     private void startInForeground() {
         NotificationManager manager = getSystemService(NotificationManager.class);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && manager != null) {
             NotificationChannel channel = new NotificationChannel(
                     CHANNEL_ID,
                     "COGNARA 服务",
@@ -112,7 +112,11 @@ public class ServerKeepAliveService extends Service {
                 backup,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
-        Notification notification = new Notification.Builder(this, CHANNEL_ID)
+        // Notification.Builder(Context, channelId) is API 26+; minSdk is 24.
+        Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? new Notification.Builder(this, CHANNEL_ID)
+                : new Notification.Builder(this);
+        Notification notification = builder
                 .setContentTitle("COGNARA 正在运行")
                 .setContentText("本地服务已启动，课程生成可继续")
                 .setSmallIcon(android.R.drawable.stat_sys_download_done)
@@ -126,12 +130,20 @@ public class ServerKeepAliveService extends Service {
                 .setShowWhen(false)
                 .build();
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            // `dataSync` is the honest type: the work is local I/O and model
-            // calls, not media playback or location.
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
-        } else {
-            startForeground(NOTIFICATION_ID, notification);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                // `dataSync` is the honest type: the work is local I/O and model
+                // calls, not media playback or location.
+                startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+            } else {
+                startForeground(NOTIFICATION_ID, notification);
+            }
+        } catch (Exception error) {
+            // Android 12+ can refuse a background FGS start, and Android 14+
+            // enforces type/timeout rules; crashing here would take the
+            // server down with the service.
+            Log.w(TAG, "could not enter the foreground", error);
+            stopSelf();
         }
     }
 
@@ -145,12 +157,16 @@ public class ServerKeepAliveService extends Service {
      * the lock is released explicitly on service destruction.
      */
     private void acquireWakeLock() {
-        if (wakeLock != null && wakeLock.isHeld()) return;
-        PowerManager power = (PowerManager) getSystemService(Context.POWER_SERVICE);
-        if (power == null) return;
-        wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "openmaic:server");
-        wakeLock.setReferenceCounted(false);
         try {
+            if (wakeLock == null) {
+                PowerManager power = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                if (power == null) return;
+                wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "cognara:server");
+                wakeLock.setReferenceCounted(false);
+            }
+            // Re-acquire even when held: acquire(timeout) restarts the
+            // countdown, so repeated start commands renew the lock instead
+            // of letting the first timeout lapse mid-generation.
             wakeLock.acquire(10 * 60 * 1000L);
         } catch (Exception error) {
             Log.w(TAG, "could not acquire the wake lock", error);
@@ -166,6 +182,18 @@ public class ServerKeepAliveService extends Service {
             }
         }
         wakeLock = null;
+    }
+
+    /**
+     * Android 15 caps dataSync foreground services; when the budget runs out
+     * the system calls this and expects a prompt stop, otherwise it stops
+     * the service (and may crash the app) itself.
+     */
+    @Override
+    public void onTimeout(int startId, int fgsType) {
+        Log.w(TAG, "foreground service timed out (type " + fgsType + ")");
+        releaseWakeLock();
+        stopSelf();
     }
 
     @Override

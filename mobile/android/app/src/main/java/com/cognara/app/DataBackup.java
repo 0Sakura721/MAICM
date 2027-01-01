@@ -50,7 +50,25 @@ final class DataBackup {
     /** Directory holding everything worth keeping, relative to filesDir. */
     private static final String DATA_DIR = "openmaic";
 
+    /** Restore caps: a hostile/corrupt zip must not fill the disk (zip bomb). */
+    private static final int MAX_RESTORE_ENTRIES = 100_000;
+    private static final long MAX_RESTORE_BYTES = 4L * 1024 * 1024 * 1024;
+
+    /** Serialises export/restore so they cannot interleave on the same tree. */
+    private static final Object DATA_LOCK = new Object();
+
     private DataBackup() {}
+
+    /**
+     * Remove a leftover `.previous` from an earlier restore. Called at app
+     * startup, when no old process can still hold the old database open;
+     * deleting it right after a restore (the old behaviour) threw away the
+     * only rollback copy while the running server still used the old files.
+     */
+    static void cleanupPrevious(Context context) {
+        deleteRecursively(new File(context.getFilesDir(), DATA_DIR + ".previous"));
+        deleteRecursively(new File(context.getFilesDir(), DATA_DIR + ".restore"));
+    }
 
     /** A file name the user can recognise, with a sortable timestamp. */
     static String suggestedFileName() {
@@ -64,6 +82,12 @@ final class DataBackup {
      * Returns a short summary for the UI: entry count and total bytes written.
      */
     static String exportTo(Context context, Uri destination) throws IOException {
+        synchronized (DATA_LOCK) {
+            return exportLocked(context, destination);
+        }
+    }
+
+    private static String exportLocked(Context context, Uri destination) throws IOException {
         File dataDir = new File(context.getFilesDir(), DATA_DIR);
         if (!dataDir.isDirectory()) {
             throw new IOException("还没有可导出的数据（尚未产生课程）");
@@ -72,9 +96,9 @@ final class DataBackup {
         ContentResolver resolver = context.getContentResolver();
         int entries = 0;
         long bytes = 0;
-        try (OutputStream raw = resolver.openOutputStream(destination, "wt");
-             ZipOutputStream zip = new ZipOutputStream(new BufferedOutputStream(raw))) {
-            if (raw == null) throw new IOException("无法写入所选位置");
+        OutputStream raw = resolver.openOutputStream(destination, "wt");
+        if (raw == null) throw new IOException("无法写入所选位置");
+        try (ZipOutputStream zip = new ZipOutputStream(new BufferedOutputStream(raw))) {
 
             byte[] buffer = new byte[1 << 16];
             for (File file : walk(dataDir)) {
@@ -116,13 +140,21 @@ final class DataBackup {
      * the user where they started instead of with neither copy.
      */
     static String importFrom(Context context, Uri source) throws IOException {
+        synchronized (DATA_LOCK) {
+            return importLocked(context, source);
+        }
+    }
+
+    private static String importLocked(Context context, Uri source) throws IOException {
         File dataDir = new File(context.getFilesDir(), DATA_DIR);
         File staging = new File(context.getFilesDir(), DATA_DIR + ".restore");
         File previous = new File(context.getFilesDir(), DATA_DIR + ".previous");
 
         deleteRecursively(staging);
-        deleteRecursively(previous);
-        if (!staging.mkdirs()) throw new IOException("无法创建恢复目录");
+        // `.previous` is NOT deleted here: until this restore has fully
+        // succeeded it is the only rollback copy of the pre-restore data.
+        // It is replaced at swap time below and cleaned up on next startup.
+        if (!staging.mkdirs() && !staging.isDirectory()) throw new IOException("无法创建恢复目录");
 
         ContentResolver resolver = context.getContentResolver();
         int entries = 0;
@@ -130,12 +162,18 @@ final class DataBackup {
         byte[] buffer = new byte[1 << 16];
 
         String stagingRoot = staging.getCanonicalPath() + File.separator;
-        try (InputStream raw = resolver.openInputStream(source);
-             ZipInputStream zip = new ZipInputStream(new BufferedInputStream(raw))) {
-            if (raw == null) throw new IOException("无法读取所选文件");
+        InputStream raw = resolver.openInputStream(source);
+        if (raw == null) {
+            deleteRecursively(staging);
+            throw new IOException("无法读取所选文件");
+        }
+        try (ZipInputStream zip = new ZipInputStream(new BufferedInputStream(raw))) {
 
             ZipEntry entry;
             while ((entry = zip.getNextEntry()) != null) {
+                if (entries >= MAX_RESTORE_ENTRIES) {
+                    throw new IOException("压缩包文件过多，已中止恢复");
+                }
                 String name = entry.getName();
                 if (entry.isDirectory()) continue;
                 // The archive is the user's to choose, so nothing about it is
@@ -160,8 +198,11 @@ final class DataBackup {
                 try (OutputStream out = new BufferedOutputStream(new FileOutputStream(target))) {
                     int read;
                     while ((read = zip.read(buffer)) > 0) {
-                        out.write(buffer, 0, read);
                         bytes += read;
+                        if (bytes > MAX_RESTORE_BYTES) {
+                            throw new IOException("压缩包解压后过大，已中止恢复");
+                        }
+                        out.write(buffer, 0, read);
                     }
                 }
                 entries++;
@@ -177,7 +218,12 @@ final class DataBackup {
             throw new IOException("压缩包里没有数据");
         }
 
-        // Swap: keep the old copy until the new one is in place.
+        // Swap: the restore is fully staged now, so the older rollback copy
+        // can give way to the current data. The new `.previous` is kept after
+        // success (cleaned up at next startup): the still-running server
+        // holds the old database open, and deleting it now would remove the
+        // rollback path before the restored data has ever booted.
+        deleteRecursively(previous);
         if (dataDir.exists() && !dataDir.renameTo(previous)) {
             deleteRecursively(staging);
             throw new IOException("无法暂存现有数据");
@@ -189,7 +235,6 @@ final class DataBackup {
             deleteRecursively(staging);
             throw new IOException("无法应用恢复的数据");
         }
-        deleteRecursively(previous);
 
         Log.i(TAG, "restored " + entries + " files, " + bytes + " bytes");
         return entries + " 个文件，" + (bytes / 1048576) + " MB";

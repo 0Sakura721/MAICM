@@ -60,9 +60,16 @@ final class DeviceSettings {
     /** The stored object, or an empty one when the file is absent or unreadable. */
     private static JSONObject read(Context context) {
         try (FileInputStream input = new FileInputStream(file(context))) {
-            byte[] bytes = new byte[input.available()];
-            int read = input.read(bytes);
-            return new JSONObject(new String(bytes, 0, Math.max(read, 0), StandardCharsets.UTF_8));
+            // available() is only an estimate and a single read() may return
+            // short; loop to EOF (with a sanity cap) or settings truncate.
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buffer = new byte[4096];
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                out.write(buffer, 0, read);
+                if (out.size() > 1024 * 1024) return new JSONObject();
+            }
+            return new JSONObject(new String(out.toByteArray(), StandardCharsets.UTF_8));
         } catch (Exception notThere) {
             return new JSONObject();
         }

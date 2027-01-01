@@ -1,6 +1,6 @@
 package com.cognara.app;
 
-import android.util.Log;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Starts the embedded Node.js runtime on a background thread, and receives the
@@ -28,7 +28,14 @@ final class NodeRuntime {
         System.loadLibrary("openmaic-node");
     }
 
+    /** Process-level guard: node::Start may run once per process, ever. */
+    private static final AtomicBoolean STARTED = new AtomicBoolean(false);
+
     private NodeRuntime() {}
+
+    static boolean hasStarted() {
+        return STARTED.get();
+    }
 
     /**
      * Register (or clear, with {@code null}) the receiver for status lines.
@@ -44,5 +51,19 @@ final class NodeRuntime {
      * @param workingDir the unpacked Node project directory.
      * @return 0 when the thread started, -1 when it did not.
      */
-    static native int startNode(String[] args, String workingDir);
+    /**
+     * Start the runtime, refusing a second start in the same process.
+     *
+     * @return 0 when started (or already running), -1 when it did not start.
+     */
+    static int startNode(String[] args, String workingDir) {
+        if (!STARTED.compareAndSet(false, true)) {
+            return 0; // Already running: attaching is the caller's job.
+        }
+        int result = nativeStartNode(args, workingDir);
+        if (result != 0) STARTED.set(false);
+        return result;
+    }
+
+    private static native int nativeStartNode(String[] args, String workingDir);
 }

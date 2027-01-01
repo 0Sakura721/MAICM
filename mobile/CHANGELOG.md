@@ -12,6 +12,10 @@ COGNARA 的 Android 版本变更记录。
 
 ---
 
+## [v1.6.3-m7] — 2027-01-01
+
+- **修复设置弹窗在手机上只显示左半屏**：一条无条件 CSS 规则给弹窗加了 `translate: -50% -50%`，与全屏布局冲突，弹窗被推到屏幕外一半。改为仅桌面宽度生效，移动端全屏规则明确取消平移。
+
 ## [v1.6.3-m6] — 2027-01-01
 
 - **网页内品牌图换成 COGNARA**：logo 横图、品牌标记、分享图、favicon/apple-icon 全部换成 COGNARA 图标与字标；slogan 改为 Cognitive Orchestrated Guidance, Navigation & Adaptive Reasoning Agent；主题色改深蓝。

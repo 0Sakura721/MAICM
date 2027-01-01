@@ -692,15 +692,9 @@ export function useApplicationPreview(
   );
   async function openNewTab() {
     if (!currentBinding || disabled || pending || !view || !workbench) return;
-    // A renewed iframe cookie belongs to its embedding partition. Obtain a fresh
-    // owner-authorized ticket for the separate tab without reloading this iframe.
-    const tab = window.open('about:blank', '_blank');
-    if (!tab) return;
-    tab.opener = null;
-    const referrer = tab.document.createElement('meta');
-    referrer.name = 'referrer';
-    referrer.content = 'no-referrer';
-    tab.document.head.append(referrer);
+    // Same-window navigation: the Android WebView has no new-tab surface, so
+    // a `_blank` preview would go nowhere. Obtain a fresh owner-authorized
+    // ticket, then navigate this window to it.
     const serial = ++attempt.current;
     controller.current?.abort();
     const abort = new AbortController();
@@ -719,13 +713,11 @@ export function useApplicationPreview(
         },
         abort.signal,
       );
-      if (serial !== attempt.current) tab.close();
+      if (serial !== attempt.current) return;
       else if (!result.preview) {
-        tab.close();
         setError(t('pblV3.application.unavailable'));
-      } else tab.location.replace(result.preview.url);
+      } else window.location.assign(result.preview.url);
     } catch (e) {
-      tab.close();
       if (serial === attempt.current && !abort.signal.aborted) setError((e as Error).message);
     } finally {
       if (serial === attempt.current) {
